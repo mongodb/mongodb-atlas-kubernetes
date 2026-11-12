@@ -76,8 +76,7 @@ func (g *GitDataSource) git(ctx context.Context, args ...string) ([]byte, error)
 	output, err := exec.CommandContext(ctx, "git", commandArgs...).Output()
 	if err != nil {
 		var stderr string
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 			stderr = strings.TrimSpace(string(exitErr.Stderr))
 		}
 		if stderr != "" {

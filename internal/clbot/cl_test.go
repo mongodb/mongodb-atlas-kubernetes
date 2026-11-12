@@ -97,7 +97,7 @@ func TestValidateRequiresExactlyOneRecognizedMarkerOnTitleOrDescription(t *testi
 func TestValidateDelegatesDatasourceSpecificCommitAndFileInputs(t *testing.T) {
 	for _, input := range []string{"commit:deadbeef", "file:changes/feature.md"} {
 		t.Run(input, func(t *testing.T) {
-			ds := &fakeFileDataSource{fakeGit: fakeGit{input: Change{Type: ChangeTypeFeature, Title: "[feature] valid"}}}
+			ds := &fakeFileDataSource{input: Change{Type: ChangeTypeFeature, Title: "[feature] valid"}}
 			require.NoError(t, Validate(context.Background(), ds, input))
 			assert.Equal(t, input, ds.inputSeen)
 		})
