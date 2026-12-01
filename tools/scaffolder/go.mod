@@ -1,6 +1,6 @@
 module github.com/mongodb/mongodb-atlas-kubernetes/tools/scaffolder
 
-go 1.26.11
+go 1.27.4
 
 // replace github.com/josvazg/crd2go => ../crd2go
 

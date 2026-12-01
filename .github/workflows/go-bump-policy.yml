@@ -38,6 +38,7 @@ jobs:
 
       - name: Run Go bump policy check
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           POLICY_SOAK_DAYS: ${{ inputs.soak_days }}
         run: scripts/check-go-bump-policy.sh
