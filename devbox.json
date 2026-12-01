@@ -10,7 +10,7 @@
     "gh":                          "latest",
     "ginkgo":                      "latest",
     "git":                         "latest",
-    "go":                          "1.26",
+    "go":                          "latest",
     "go-licenses":                 "2.0.1",
     "golangci-lint":               "2",
     "govulncheck":                 "latest",
