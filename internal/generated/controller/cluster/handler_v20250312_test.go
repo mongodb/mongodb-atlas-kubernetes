@@ -23,8 +23,8 @@ import (
 	crapi "github.com/crd2go/crapi"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	v20250312sdk "go.mongodb.org/atlas-sdk/v20250312028/admin"
-	"go.mongodb.org/atlas-sdk/v20250312028/mockadmin"
+	v20250312sdk "go.mongodb.org/atlas-sdk/v20250312029/admin"
+	"go.mongodb.org/atlas-sdk/v20250312029/mockadmin"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 

@@ -21,7 +21,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	v20250312022 "go.mongodb.org/atlas-sdk/v20250312028/admin"
+	v20250312022 "go.mongodb.org/atlas-sdk/v20250312029/admin"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
