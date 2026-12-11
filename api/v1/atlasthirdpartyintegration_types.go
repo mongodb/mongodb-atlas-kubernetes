@@ -181,7 +181,7 @@ type PagerDutyIntegration struct {
 
 type PrometheusIntegration struct {
 	// Enabled is true when Prometheus integration is enabled.
-	Enabled *string `json:"enabled"`
+	Enabled *bool `json:"enabled"`
 
 	// PrometheusCredentialsSecretRef holds the name of a secret containing the Prometheus.
 	// username & password
@@ -200,7 +200,7 @@ type SlackIntegration struct {
 	APITokenSecretRef api.LocalObjectReference `json:"apiTokenSecretRef"`
 
 	// ChannelName to be used by Prometheus.
-	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:Optional
 	ChannelName string `json:"channelName"`
 
 	// TeamName flags whether Prometheus integration is enabled.

@@ -42,6 +42,11 @@ var enabledValues = []*string{
 	new("disabled"),
 }
 
+var enabledBoolValues = []*bool{
+	new(true),
+	new(false),
+}
+
 func FuzzConvertIntegrations(f *testing.F) {
 	for i := range uint(fuzzIterations) {
 		f.Add(fmt.Appendf(nil, "seed sample %x", i), i)
@@ -109,7 +114,7 @@ func fuzzIntegration(fuzzer *gofuzz.Fuzzer, index uint, integration *ThirdPartyI
 	}
 
 	if integration.Type == "PROMETHEUS" {
-		integration.Prometheus.Enabled = enabledValues[index%uint(len(enabledValues))]
+		integration.Prometheus.Enabled = enabledBoolValues[index%uint(len(enabledBoolValues))]
 		integration.Prometheus.PrometheusCredentialsSecretRef.Name = "" // not part of the atlas conversion roundtrip
 	} else {
 		integration.Prometheus = nil
