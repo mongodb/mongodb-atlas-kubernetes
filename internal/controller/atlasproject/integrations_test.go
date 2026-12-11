@@ -153,7 +153,7 @@ func TestFromAKO(t *testing.T) {
 				{
 					Type: "PROMETHEUS",
 					Prometheus: &akov2.PrometheusIntegration{
-						Enabled:          new("enabled"),
+						Enabled:          new(true),
 						ServiceDiscovery: "http",
 					},
 					PrometheusSecrets: &thirdpartyintegration.PrometheusSecrets{

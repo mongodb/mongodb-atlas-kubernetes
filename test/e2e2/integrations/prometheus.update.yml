@@ -7,7 +7,7 @@ spec:
     name: atlas-project-test-prometheus
   type: PROMETHEUS
   prometheus:
-    enabled:               disabled
+    enabled: false
     serviceDiscovery:      file
     prometheusCredentialsSecretRef:
       name: prometheus-secret

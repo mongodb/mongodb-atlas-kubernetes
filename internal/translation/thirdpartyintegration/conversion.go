@@ -224,7 +224,7 @@ func toAtlas(tpi *ThirdPartyIntegration) (*admin.ThirdPartyIntegration, error) {
 		if tpi.Prometheus == nil || tpi.PrometheusSecrets == nil {
 			return nil, errors.New("missing Prometheus settings")
 		}
-		ai.Enabled = new(isEnabled(tpi.Prometheus.Enabled))
+		ai.Enabled = tpi.Prometheus.Enabled
 		ai.Username = &tpi.PrometheusSecrets.Username
 		ai.Password = &tpi.PrometheusSecrets.Password
 		ai.ServiceDiscovery = &tpi.Prometheus.ServiceDiscovery
@@ -299,7 +299,7 @@ func fromAtlas(ai *admin.ThirdPartyIntegration) (*ThirdPartyIntegration, error) 
 		}
 	case "PROMETHEUS":
 		tpi.Prometheus = &akov2.PrometheusIntegration{
-			Enabled:          encodeEnabled(ai.GetEnabled()),
+			Enabled:          ai.Enabled,
 			ServiceDiscovery: ai.GetServiceDiscovery(),
 		}
 		tpi.PrometheusSecrets = &PrometheusSecrets{
