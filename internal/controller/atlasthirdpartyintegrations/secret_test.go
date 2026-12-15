@@ -143,7 +143,7 @@ func TestFetchIntegrationSecrets(t *testing.T) {
 						PrometheusCredentialsSecretRef: api.LocalObjectReference{
 							Name: "prometheus-secret",
 						},
-						Enabled:          new(string),
+						Enabled:          new(false),
 						ServiceDiscovery: "",
 					},
 				},

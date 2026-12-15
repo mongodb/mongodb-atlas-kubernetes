@@ -14412,7 +14412,7 @@ Prometheus contains the config fields for Prometheus's Integration.
     </thead>
     <tbody><tr>
         <td><b>enabled</b></td>
-        <td>string</td>
+        <td>boolean</td>
         <td>
           Enabled is true when Prometheus integration is enabled.<br/>
         </td>
@@ -14491,19 +14491,19 @@ Slack contains the config fields for Slack's Integration.
         </td>
         <td>true</td>
       </tr><tr>
-        <td><b>channelName</b></td>
-        <td>string</td>
-        <td>
-          ChannelName to be used by Prometheus.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
         <td><b>teamName</b></td>
         <td>string</td>
         <td>
           TeamName flags whether Prometheus integration is enabled.<br/>
         </td>
         <td>true</td>
+      </tr><tr>
+        <td><b>channelName</b></td>
+        <td>string</td>
+        <td>
+          ChannelName to be used by Prometheus.<br/>
+        </td>
+        <td>false</td>
       </tr></tbody>
 </table>
 
