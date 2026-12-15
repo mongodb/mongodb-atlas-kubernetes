@@ -3427,7 +3427,7 @@ func (in *PrometheusIntegration) DeepCopyInto(out *PrometheusIntegration) {
 	*out = *in
 	if in.Enabled != nil {
 		in, out := &in.Enabled, &out.Enabled
-		*out = new(string)
+		*out = new(bool)
 		**out = **in
 	}
 	out.PrometheusCredentialsSecretRef = in.PrometheusCredentialsSecretRef

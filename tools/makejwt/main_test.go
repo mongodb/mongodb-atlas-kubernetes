@@ -23,6 +23,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -68,7 +69,7 @@ func TestPrintJWT(t *testing.T) {
 	keyFunc := func(token *jwt.Token) (interface{}, error) {
 		return key.Public(), nil
 	}
-	if _, err := jwt.Parse(buf.String(), keyFunc); err != nil {
+	if _, err := jwt.Parse(strings.TrimSuffix(buf.String(), "\n"), keyFunc); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -104,13 +104,8 @@ func (r *AtlasProjectReconciler) fromAKO(ctx context.Context, project *akov2.Atl
 				return nil, fmt.Errorf("failed to read password for Prometheus integration: %w", err)
 			}
 
-			enabled := "enabled"
-			if !i.Enabled {
-				enabled = "disabled"
-			}
-
 			tpi.Prometheus = &akov2.PrometheusIntegration{
-				Enabled:          new(enabled),
+				Enabled:          new(i.Enabled),
 				ServiceDiscovery: i.ServiceDiscovery,
 			}
 			tpi.PrometheusSecrets = &integration.PrometheusSecrets{
