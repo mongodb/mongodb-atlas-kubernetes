@@ -41,12 +41,9 @@ func CreateVPC(ctx context.Context, name, cidr, region string) (string, error) {
 			CidrBlock:                   aws.String(cidr),
 			TagSpecifications: []types.TagSpecification{{
 				ResourceType: types.ResourceTypeVpc,
-				Tags: []types.Tag{
-					{Key: aws.String("Name"), Value: aws.String(name)},
-					{Key: aws.String(tags.OwnerEmailTag), Value: aws.String(tags.AKOEmail)},
-					{Key: aws.String(tags.CostCenterTag), Value: aws.String(tags.AKOCostCenter)},
-					{Key: aws.String(tags.EnvironmentTag), Value: aws.String(tags.AKOEnvTest)},
-				},
+				Tags: tags.TestTags(func(key, value *string) types.Tag {
+					return types.Tag{Key: key, Value: value}
+				}, tags.Tag{Key: "Name", Value: name}),
 			}},
 		})
 	if err != nil {
