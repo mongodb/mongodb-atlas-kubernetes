@@ -112,12 +112,9 @@ func CreateAWSIAMRole(ctx context.Context, roleName string) (string, error) {
 		RoleName:                 &roleName,
 		AssumeRolePolicyDocument: &policy,
 	}
-	roleInput.Tags = []types.Tag{
-		{Key: aws.String(tags.OwnerTag), Value: aws.String(tags.AKOTeam)},
-		{Key: aws.String(tags.OwnerEmailTag), Value: aws.String(tags.AKOEmail)},
-		{Key: aws.String(tags.CostCenterTag), Value: aws.String(tags.AKOCostCenter)},
-		{Key: aws.String(tags.EnvironmentTag), Value: aws.String(tags.AKOEnvTest)},
-	}
+	roleInput.Tags = tags.TestTags(func(key, value *string) types.Tag {
+		return types.Tag{Key: key, Value: value}
+	})
 	role, err := IAMClient.CreateRole(ctx, &roleInput)
 	if err != nil {
 		return "", err

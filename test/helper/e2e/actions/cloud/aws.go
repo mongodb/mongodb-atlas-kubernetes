@@ -89,12 +89,9 @@ func (a *AwsAction) CreateKMS(ctx context.Context, alias, region, atlasAccountAr
 			MultiRegion: aws.Bool(false),
 			Origin:      kmstypes.OriginTypeAwsKms,
 			Policy:      aws.String(policyString),
-			Tags: []kmstypes.Tag{
-				{TagKey: aws.String(tags.OwnerTag), TagValue: aws.String(tags.AKOTeam)},
-				{TagKey: aws.String(tags.OwnerEmailTag), TagValue: aws.String(tags.AKOEmail)},
-				{TagKey: aws.String(tags.CostCenterTag), TagValue: aws.String(tags.AKOCostCenter)},
-				{TagKey: aws.String(tags.EnvironmentTag), TagValue: aws.String(tags.AKOEnvTest)},
-			},
+			Tags: tags.TestTags(func(key, value *string) kmstypes.Tag {
+				return kmstypes.Tag{TagKey: key, TagValue: value}
+			}),
 		})
 
 	if err != nil {
@@ -273,9 +270,7 @@ func (a *AwsAction) CreatePrivateEndpoint(ctx context.Context, serviceName, priv
 		SubnetIds:   a.network.Subnets,
 		TagSpecifications: []ec2types.TagSpecification{{
 			ResourceType: ec2types.ResourceTypeVpcEndpoint,
-			Tags: []ec2types.Tag{
-				{Key: aws.String("PrivateEndpointName"), Value: aws.String(privateEndpointName)},
-			},
+			Tags:         ec2TestTags(tags.Tag{Key: "PrivateEndpointName", Value: privateEndpointName}),
 		}},
 		VpcEndpointType: ec2types.VpcEndpointTypeInterface,
 		VpcId:           aws.String(a.network.VPC),
@@ -403,13 +398,7 @@ func (a *AwsAction) createVPC(ctx context.Context, name, cidr, region string) (s
 		CidrBlock:                   aws.String(cidr),
 		TagSpecifications: []ec2types.TagSpecification{{
 			ResourceType: ec2types.ResourceTypeVpc,
-			Tags: []ec2types.Tag{
-				{Key: aws.String("Name"), Value: aws.String(name)},
-				{Key: aws.String(tags.OwnerTag), Value: aws.String(tags.AKOTeam)},
-				{Key: aws.String(tags.OwnerEmailTag), Value: aws.String(tags.AKOEmail)},
-				{Key: aws.String(tags.CostCenterTag), Value: aws.String(tags.AKOCostCenter)},
-				{Key: aws.String(tags.EnvironmentTag), Value: aws.String(tags.AKOEnvTest)},
-			},
+			Tags:         ec2TestTags(tags.Tag{Key: "Name", Value: name}),
 		}},
 	}
 
@@ -484,13 +473,7 @@ func (a *AwsAction) createSubnet(ctx context.Context, vpcID, name, cidr, region,
 		CidrBlock: aws.String(cidr),
 		TagSpecifications: []ec2types.TagSpecification{{
 			ResourceType: ec2types.ResourceTypeSubnet,
-			Tags: []ec2types.Tag{
-				{Key: aws.String("Name"), Value: aws.String(name)},
-				{Key: aws.String(tags.OwnerTag), Value: aws.String(tags.AKOTeam)},
-				{Key: aws.String(tags.OwnerEmailTag), Value: aws.String(tags.AKOEmail)},
-				{Key: aws.String(tags.CostCenterTag), Value: aws.String(tags.AKOCostCenter)},
-				{Key: aws.String(tags.EnvironmentTag), Value: aws.String(tags.AKOEnvTest)},
-			},
+			Tags:         ec2TestTags(tags.Tag{Key: "Name", Value: name}),
 		}},
 		VpcId:            aws.String(vpcID),
 		AvailabilityZone: new(fmt.Sprintf("%s%s", region, az)),
@@ -527,4 +510,10 @@ func NewAWSAction(ctx context.Context) (*AwsAction, error) {
 	return &AwsAction{
 		cfg: cfg,
 	}, nil
+}
+
+func ec2TestTags(extra ...tags.Tag) []ec2types.Tag {
+	return tags.TestTags(func(key, value *string) ec2types.Tag {
+		return ec2types.Tag{Key: key, Value: value}
+	}, extra...)
 }

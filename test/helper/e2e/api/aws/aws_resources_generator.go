@@ -82,6 +82,7 @@ func (g *AwsResourcesGenerator) CreateIAMRole(ctx context.Context, name string, 
 	input := &iam.CreateRoleInput{
 		RoleName:                 aws.String(name),
 		AssumeRolePolicyDocument: policy(),
+		Tags:                     iamTestTags(),
 	}
 
 	role, err := g.iamClient.CreateRole(ctx, input)
@@ -109,12 +110,7 @@ func (g *AwsResourcesGenerator) CreatePolicy(ctx context.Context, name string, p
 	input := &iam.CreatePolicyInput{
 		PolicyDocument: policy(),
 		PolicyName:     aws.String(name),
-		Tags: []iamtypes.Tag{
-			{Key: aws.String(tags.OwnerTag), Value: aws.String(tags.AKOTeam)},
-			{Key: aws.String(tags.OwnerEmailTag), Value: aws.String(tags.AKOEmail)},
-			{Key: aws.String(tags.CostCenterTag), Value: aws.String(tags.AKOCostCenter)},
-			{Key: aws.String(tags.EnvironmentTag), Value: aws.String(tags.AKOEnvTest)},
-		},
+		Tags:           iamTestTags(),
 	}
 
 	r, err := g.iamClient.CreatePolicy(ctx, input)
@@ -187,29 +183,16 @@ func (g *AwsResourcesGenerator) ListAttachedRolePolicy(ctx context.Context, role
 func (g *AwsResourcesGenerator) CreateBucket(ctx context.Context, name string) error {
 	input := &s3.CreateBucketInput{
 		Bucket: aws.String(name),
+		CreateBucketConfiguration: &s3types.CreateBucketConfiguration{
+			Tags: tags.TestTags(func(key, value *string) s3types.Tag {
+				return s3types.Tag{Key: key, Value: value}
+			}),
+		},
 	}
 
 	_, err := g.s3Client.CreateBucket(ctx, input)
 	if err != nil {
 		return fmt.Errorf("failed to create aws bucket: %w", err)
-	}
-
-	tagSet := &s3types.Tagging{
-		TagSet: []s3types.Tag{
-			{Key: aws.String(tags.OwnerTag), Value: aws.String(tags.AKOTeam)},
-			{Key: aws.String(tags.OwnerEmailTag), Value: aws.String(tags.AKOEmail)},
-			{Key: aws.String(tags.CostCenterTag), Value: aws.String(tags.AKOCostCenter)},
-			{Key: aws.String(tags.EnvironmentTag), Value: aws.String(tags.AKOEnvTest)},
-		},
-	}
-
-	taggingInput := &s3.PutBucketTaggingInput{
-		Bucket:  aws.String(name),
-		Tagging: tagSet,
-	}
-
-	if _, err := g.s3Client.PutBucketTagging(ctx, taggingInput); err != nil {
-		return fmt.Errorf("failed to tag bucket %s: %w", name, err)
 	}
 
 	return nil
@@ -311,4 +294,10 @@ func BucketExportPolicy(bucketName string) IAMPolicy {
 }`
 
 	return &policy
+}
+
+func iamTestTags() []iamtypes.Tag {
+	return tags.TestTags(func(key, value *string) iamtypes.Tag {
+		return iamtypes.Tag{Key: key, Value: value}
+	})
 }

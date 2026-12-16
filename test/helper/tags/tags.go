@@ -20,8 +20,42 @@ const (
 	CostCenterTag  = "CostCenter"
 	EnvironmentTag = "Environment"
 
-	AKOTeam       = "AKO Atlas Kubernetes Operator Team"
-	AKOEmail      = "kubernetes-atlas-team@mongodb.com"
-	AKOCostCenter = "TBD - AKO or core team"
-	AKOEnvTest    = "nonprod"
+	MongoDBOwnerTag = "mongodb-owner"
+	MongoDBEnvTag   = "mongodb-env"
+
+	AKOTeam        = "AKO Atlas Kubernetes Operator Team"
+	AKOEmail       = "kubernetes-atlas-team@mongodb.com"
+	AKOCostCenter  = "TBD - AKO or core team"
+	AKOEnvTest     = "nonprod"
+	MongoDBEnvTest = "test"
 )
+
+// Tag is a key/value pair used to tag test resources.
+type Tag struct {
+	Key, Value string
+}
+
+var defaultTags = [...]Tag{
+	{Key: OwnerTag, Value: AKOTeam},
+	{Key: OwnerEmailTag, Value: AKOEmail},
+	{Key: CostCenterTag, Value: AKOCostCenter},
+	{Key: EnvironmentTag, Value: AKOEnvTest},
+	{Key: MongoDBOwnerTag, Value: AKOEmail},
+	{Key: MongoDBEnvTag, Value: MongoDBEnvTest},
+}
+
+// TestTags returns fresh tags for tests, followed by any additional tags.
+func TestTags[T any](convert func(key, value *string) T, extra ...Tag) []T {
+	result := make([]T, 0, len(defaultTags)+len(extra))
+	appendTag := func(tag Tag) {
+		key, value := new(tag.Key), new(tag.Value)
+		result = append(result, convert(key, value))
+	}
+	for _, tag := range defaultTags {
+		appendTag(tag)
+	}
+	for _, tag := range extra {
+		appendTag(tag)
+	}
+	return result
+}
