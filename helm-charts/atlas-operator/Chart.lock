@@ -1,6 +1,6 @@
 dependencies:
 - name: mongodb-atlas-operator-crds
   repository: file://../../helm-charts/atlas-operator-crds
-  version: 2.19.0
-digest: sha256:0ede95ee67492e63dcd583e188356f783f87078a919f65372002951eca67ee72
-generated: "2026-11-24T13:26:46.570450781Z"
+  version: 2.20.0
+digest: sha256:ca81c5ad01de7c21504ee3f6e8d3e4f0b2c4fd59265e018e0aed7ad6f76760e7
+generated: "2026-12-17T14:19:26.210063018Z"
