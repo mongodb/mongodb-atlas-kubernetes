@@ -3199,3 +3199,310 @@ status:
   conditions: null
   storedVersions:
   - v1
+
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    api-mappings: |
+      properties:
+        spec:
+          properties:
+            vpreview:
+              properties:
+                groupRef:
+                  x-kubernetes-mapping:
+                    nameSelector: .name
+                    properties:
+                    - $.status.v20250312.id
+                    type:
+                      group: atlas.generated.mongodb.com
+                      kind: Group
+                      resource: groups
+                      version: v1
+                  x-openapi-mapping:
+                    property: $.groupId
+              x-atlas-sdk-version: github.com/mongodb/atlas-sdk-go/admin
+  name: mongostopologies.atlas.generated.mongodb.com
+spec:
+  group: atlas.generated.mongodb.com
+  names:
+    categories:
+    - atlas
+    kind: MongosTopology
+    listKind: MongosTopologyList
+    plural: mongostopologies
+    shortNames:
+    - amt
+    singular: mongostopology
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="State")].reason
+      name: State
+      type: string
+    name: v1
+    schema:
+      openAPIV3Schema:
+        description: A mongostopology, managed by the MongoDB Kubernetes Atlas Operator.
+        properties:
+          spec:
+            description: |-
+              Specification of the mongostopology supporting the following versions:
+
+              - vpreview
+
+              At most one versioned spec can be specified. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#spec-and-status
+            properties:
+              connectionSecretRef:
+                description: |-
+                  SENSITIVE FIELD
+
+                  Reference to a secret containing the credentials to setup the connection to Atlas.
+                properties:
+                  name:
+                    description: Name of the secret containing the Atlas credentials.
+                    type: string
+                type: object
+              vpreview:
+                description: The spec of the mongostopology resource for version vpreview.
+                properties:
+                  entry:
+                    description: The entry fields of the mongostopology resource spec.
+                      These fields can be set for creating and updating mongostopologies.
+                    properties:
+                      autoScaling:
+                        description: Autoscaling configuration for the dedicated mongos
+                          tier. Default enabled.
+                        properties:
+                          enabled:
+                            description: Flag that indicates whether autoscaling is
+                              enabled for the tier.
+                            type: boolean
+                          maxInstanceSize:
+                            description: Maximum instance size the tier may scale
+                              up to (for example, `M80`).
+                            type: string
+                          minInstanceSize:
+                            description: Minimum instance size the tier may scale
+                              down to (for example, `M40`).
+                            type: string
+                          scaleInThreshold:
+                            description: Utilization, from 0 to 1, of CPU and connections
+                              below which the tier scales in. Defaults to `0.40`.
+                            type: number
+                          scaleOutThreshold:
+                            description: Utilization, from 0 to 1, of CPU or connections
+                              above which the tier scales out. Defaults to `0.75`.
+                            type: number
+                        type: object
+                      clusterName:
+                        description: Human-readable label that identifies the sharded
+                          cluster this topology belongs to.
+                        type: string
+                      instanceSize:
+                        description: Instance size of the dedicated mongos hosts (for
+                          example, `M30`).
+                        type: string
+                      regionPlacements:
+                        description: Per-region placement of the dedicated mongos
+                          hosts.
+                        items:
+                          description: Dedicated mongos placement in one region.
+                          properties:
+                            autoScaling:
+                              description: Node-count bounds for dedicated mongos
+                                autoscaling in this region. Default enabled. To disable
+                                autoscaling for a certain region, you can set the
+                                `minNodeCount` and `maxNodeCount` to equal `nodeCount`.
+                              properties:
+                                maxNodeCount:
+                                  description: Maximum number of dedicated mongos
+                                    the tier may scale out to in this region. Defaults
+                                    to `10`.
+                                  type: integer
+                                minNodeCount:
+                                  description: Minimum number of dedicated mongos
+                                    the tier may scale in to in this region. Defaults
+                                    to `2`.
+                                  type: integer
+                              type: object
+                            nodeCount:
+                              description: Number of dedicated mongos to run in this
+                                region.
+                              type: integer
+                            providerName:
+                              description: Cloud provider on which the dedicated mongos
+                                run. Possible values are `AWS`.
+                              type: string
+                            regionName:
+                              description: Region in which the dedicated mongos run.
+                              type: string
+                          type: object
+                        type: array
+                    type: object
+                  groupId:
+                    description: |-
+                      Unique 24-hexadecimal digit string that identifies your project. Use the [/groups](#tag/Projects/operation/listProjects) endpoint to retrieve all projects to which the authenticated user has access.
+
+                      **NOTE**: Groups and projects are synonymous terms. Your group id is the same as your project id. For existing groups, your group/project id remains the same. The resource and corresponding endpoints use the term groups.
+                    example: 32b6e34b3d91647abb20e7b8
+                    type: string
+                    x-kubernetes-validations:
+                    - message: groupId cannot be modified after creation
+                      rule: self == oldSelf
+                  groupRef:
+                    description: |-
+                      A reference to a "Group" resource.
+                      The value of "$.status.v20250312.id" will be used to set "groupId".
+                      Mutually exclusive with the "groupId" property.
+                    properties:
+                      name:
+                        description: Name of the "Group" resource.
+                        type: string
+                    type: object
+                type: object
+                x-kubernetes-validations:
+                - message: groupId and groupRef are mutually exclusive; only one of
+                    them can be set
+                  rule: (has(self.groupId) && !has(self.groupRef)) || (!has(self.groupId)
+                    && has(self.groupRef))
+            type: object
+            x-kubernetes-validations:
+            - message: spec.connectionSecretRef must be set if spec.vpreview.groupId
+                is set.
+              rule: (has(self.vpreview.groupId) && has(self.connectionSecretRef))
+                || (!has(self.vpreview.groupId))
+          status:
+            description: 'Most recently observed read-only status of the mongostopology
+              for the specified resource version. This data may not be up to date
+              and is populated by the system. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#spec-and-status'
+            properties:
+              conditions:
+                description: Represents the latest available observations of a resource's
+                  current state.
+                items:
+                  properties:
+                    lastTransitionTime:
+                      description: Last time the condition transitioned from one status
+                        to another.
+                      format: date-time
+                      type: string
+                    message:
+                      description: A human readable message indicating details about
+                        the transition.
+                      type: string
+                    observedGeneration:
+                      description: observedGeneration represents the .metadata.generation
+                        that the condition was set based upon.
+                      type: integer
+                    reason:
+                      description: The reason for the condition's last transition.
+                      type: string
+                    status:
+                      description: Status of the condition, one of True, False, Unknown.
+                      type: string
+                    type:
+                      description: Type of condition.
+                      type: string
+                  required:
+                  - type
+                  - status
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              vpreview:
+                description: The last observed Atlas state of the mongostopology resource
+                  for version vpreview.
+                properties:
+                  effectiveAutoScaling:
+                    description: Autoscaling configuration in effect for the dedicated
+                      mongos tier. Resolves the defaults omitted from `autoScaling`.
+                    properties:
+                      enabled:
+                        description: Flag that indicates whether autoscaling is enabled
+                          for the tier.
+                        type: boolean
+                      maxInstanceSize:
+                        description: Maximum instance size the tier may scale up to
+                          (for example, `M80`).
+                        type: string
+                      minInstanceSize:
+                        description: Minimum instance size the tier may scale down
+                          to (for example, `M40`).
+                        type: string
+                      scaleInThreshold:
+                        description: Utilization, from 0 to 1, of CPU and connections
+                          below which the tier scales in. Defaults to `0.40`.
+                        type: number
+                      scaleOutThreshold:
+                        description: Utilization, from 0 to 1, of CPU or connections
+                          above which the tier scales out. Defaults to `0.75`.
+                        type: number
+                    type: object
+                  effectiveInstanceSize:
+                    description: Instance size the dedicated mongos hosts are running
+                      at. Can differ from `instanceSize` when autoscaling is enabled.
+                    type: string
+                  effectiveRegionPlacements:
+                    description: Per-region placement of the dedicated mongos hosts
+                      in effect. Resolves the defaults omitted from `regionPlacements`.
+                    items:
+                      description: Dedicated mongos placement in one region.
+                      properties:
+                        autoScaling:
+                          description: Node-count bounds for dedicated mongos autoscaling
+                            in this region. Default enabled. To disable autoscaling
+                            for a certain region, you can set the `minNodeCount` and
+                            `maxNodeCount` to equal `nodeCount`.
+                          properties:
+                            maxNodeCount:
+                              description: Maximum number of dedicated mongos the
+                                tier may scale out to in this region. Defaults to
+                                `10`.
+                              type: integer
+                            minNodeCount:
+                              description: Minimum number of dedicated mongos the
+                                tier may scale in to in this region. Defaults to `2`.
+                              type: integer
+                          type: object
+                        nodeCount:
+                          description: Number of dedicated mongos to run in this region.
+                          type: integer
+                        providerName:
+                          description: Cloud provider on which the dedicated mongos
+                            run. Possible values are `AWS`.
+                          type: string
+                        regionName:
+                          description: Region in which the dedicated mongos run.
+                          type: string
+                      type: object
+                    type: array
+                  status:
+                    description: Lifecycle status of the dedicated mongos topology
+                      resource. Possible values are `PENDING_CLUSTER_CREATION`, `CREATING`,
+                      `UPDATING`, and `ACTIVE`.
+                    type: string
+                type: object
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+status:
+  acceptedNames:
+    kind: ""
+    plural: ""
+  conditions: null
+  storedVersions:
+  - v1

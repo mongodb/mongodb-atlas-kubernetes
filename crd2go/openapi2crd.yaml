@@ -57,6 +57,10 @@ spec:
       package: go.mongodb.org/atlas-sdk/v20250312029/admin
       path: ../openapi/atlas-api-transformed.yaml
       flatten: true
+    - name: vpreview
+      package: github.com/mongodb/atlas-sdk-go/admin
+      path: ../openapi/atlas-api-transformed.yaml
+      flatten: true
 
   crd:
     - gvk:
@@ -224,7 +228,42 @@ spec:
                 - $.links
                 - $.tags
                 - $.terminationProtectionEnabled
-                
+
+    - gvk:
+        version: v1
+        kind: MongosTopology
+        group: atlas.generated.mongodb.com
+      categories:
+        - atlas
+      shortNames:
+        - amt
+      mappings:
+        - majorVersion: vpreview
+          openAPIRef:
+            name: vpreview
+          parameters:
+            path:
+              name: '/api/atlas/v2/groups/{groupId}/mongosTopologies'
+              verb: post
+            references:
+              - *groupRef
+          entry:
+            schema: 'MongosTopologyCreateRequest'
+            filters:
+              skipProperties:
+                - $.effectiveAutoScaling
+                - $.effectiveInstanceSize
+                - $.effectiveRegionPlacements
+                - $.status
+          status:
+            schema: 'MongosTopologyResponse'
+            filters:
+              skipProperties:
+                - $.autoScaling
+                - $.clusterName
+                - $.instanceSize
+                - $.regionPlacements
+
     - gvk:
         version: v1
         kind: IPAccessListEntry
