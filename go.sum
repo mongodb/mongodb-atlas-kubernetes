@@ -287,6 +287,8 @@ github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee h1:W5t00kpgFd
 github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee/go.mod h1:yWuevngMOJpCy52FWWMvUC8ws7m/LJsjYzDa0/r8luk=
 github.com/mongodb-forks/digest v1.2.1 h1:0luzO2o6pYTRKssS6nXQNW3IJhy9zEUWhgJjc7ii3ek=
 github.com/mongodb-forks/digest v1.2.1/go.mod h1:2DybgaymXifU4fyhwS/aBr83nBAvFUpbnb9THQ0VIvU=
+github.com/mongodb/atlas-sdk-go v1.0.1-0.20261218083257-5c652f44b644 h1:PomjU3C8op826kgL1i838ohrFp2c3xc7wtj3bga9tLQ=
+github.com/mongodb/atlas-sdk-go v1.0.1-0.20261218083257-5c652f44b644/go.mod h1:eOMptdoSWD2BJi+OnFI81yR5X+LyFXNOoHpP6PuZ3zQ=
 github.com/montanaflynn/stats v0.7.1 h1:etflOAAHORrCC44V+aR6Ftzort912ZU+YLiSTuV8eaE=
 github.com/montanaflynn/stats v0.7.1/go.mod h1:etXPPgVO6n31NxCd9KQUMvCM+ve0ruNzt6R8Bnaayow=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=

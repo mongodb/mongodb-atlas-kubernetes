@@ -22,15 +22,19 @@ import (
 	"strings"
 
 	"github.com/dave/jennifer/jen"
-
 	"github.com/mongodb/mongodb-atlas-kubernetes/tools/scaffolder/internal/boilerplate"
 	"github.com/mongodb/mongodb-atlas-kubernetes/tools/scaffolder/internal/config"
 	"github.com/mongodb/mongodb-atlas-kubernetes/tools/scaffolder/internal/generators/indexers"
 )
 
 // sdkClientFieldNameForPackage returns the ClientSet field name for the given SDK package.
-// The atlas.ClientSet uses SdkClient20250312 regardless of SDK package version.
+// Dated stable packages map to SdkClient20250312; the preview package (dev-latest SDK
+// pinned for preview-backed resources) maps to SdkClientPreview. Check the preview
+// module path first: "atlas-sdk-go" also matches the generic "atlas-sdk" substring.
 func sdkClientFieldNameForPackage(pkg string) string {
+	if strings.Contains(pkg, "atlas-sdk-go") {
+		return "SdkClientPreview"
+	}
 	if strings.Contains(pkg, "atlas-sdk") {
 		return "SdkClient20250312"
 	}

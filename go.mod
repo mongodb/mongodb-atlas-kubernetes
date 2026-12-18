@@ -32,6 +32,7 @@ require (
 	github.com/google/gofuzz v1.2.0
 	github.com/google/uuid v1.6.0
 	github.com/mongodb-forks/digest v1.2.1
+	github.com/mongodb/atlas-sdk-go v1.0.1-0.20261218083257-5c652f44b644
 	github.com/nsf/jsondiff v0.0.0-20230430225905-43f6cf3098c1
 	github.com/onsi/ginkgo/v2 v2.36.0
 	github.com/onsi/gomega v1.45.0
