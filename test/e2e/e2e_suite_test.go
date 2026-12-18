@@ -25,8 +25,6 @@ import (
 
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/control"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/e2e/api/atlas"
-	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/e2e/config"
-	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/e2e/utils"
 )
 
 const (
@@ -46,10 +44,40 @@ func TestE2e(t *testing.T) {
 	RunSpecs(t, "Atlas Operator E2E Test Suite")
 }
 
-var _ = BeforeSuite(func() {
+var gcpCredentialFile string
+
+var _ = SynchronizedBeforeSuite(func() []byte {
+	if !control.Enabled("AKO_E2E_TEST") || os.Getenv("GCP_SA_CRED") == "" {
+		return nil
+	}
+
+	file, err := os.CreateTemp("", "ako-gcp-credentials-*.json")
+	Expect(err).ShouldNot(HaveOccurred())
+	gcpCredentialFile = file.Name()
+
+	if err := file.Chmod(0600); err != nil {
+		_ = file.Close()
+		_ = os.Remove(gcpCredentialFile)
+		Expect(err).ShouldNot(HaveOccurred())
+	}
+	if _, err := file.Write([]byte(os.Getenv("GCP_SA_CRED"))); err != nil {
+		_ = file.Close()
+		_ = os.Remove(gcpCredentialFile)
+		Expect(err).ShouldNot(HaveOccurred())
+	}
+	if err := file.Close(); err != nil {
+		_ = os.Remove(gcpCredentialFile)
+		Expect(err).ShouldNot(HaveOccurred())
+	}
+
+	return []byte(gcpCredentialFile)
+}, func(credentialFile []byte) {
+	if len(credentialFile) > 0 {
+		Expect(os.Setenv("GOOGLE_APPLICATION_CREDENTIALS", string(credentialFile))).Should(Succeed())
+	}
+
 	if !control.Enabled("AKO_E2E_TEST") {
 		fmt.Println("Skipping e2e BeforeSuite, AKO_E2E_TEST is not set")
-
 		return
 	}
 
@@ -59,6 +87,12 @@ var _ = BeforeSuite(func() {
 	SetDefaultConsistentlyDuration(ConsistentlyTimeout)
 	checkUpEnvironment()
 	GinkgoWriter.Write([]byte("========================End of Before==============================\n"))
+})
+
+var _ = SynchronizedAfterSuite(func() {}, func() {
+	if gcpCredentialFile != "" {
+		Expect(os.Remove(gcpCredentialFile)).Should(Succeed())
+	}
 })
 
 var _ = ReportAfterSuite("Ensure test suite was not empty", func(r Report) {
@@ -88,10 +122,7 @@ func checkUpAzureEnvironment() {
 	Expect(os.Getenv("AZURE_SUBSCRIPTION_ID")).ShouldNot(BeEmpty(), "Please, setup AZURE_SUBSCRIPTION_ID environment variable for test with Azure")
 }
 
-func checkNSetUpGCPEnvironment() {
+func checkGCPEnvironment() {
 	Expect(os.Getenv("GCP_SA_CRED")).ShouldNot(BeEmpty(), "Please, setup GCP_SA_CRED environment variable for test with GCP (req. Service Account)")
-	Expect(os.MkdirAll("../../output", 0750)).ShouldNot(HaveOccurred())
-	Expect(utils.SaveToFile(config.FileNameSAGCP, []byte(os.Getenv("GCP_SA_CRED")))).ShouldNot(HaveOccurred())
-	Expect(os.Setenv("GOOGLE_APPLICATION_CREDENTIALS", config.FileNameSAGCP)).ShouldNot(HaveOccurred())
 	Expect(os.Getenv("GOOGLE_APPLICATION_CREDENTIALS")).ShouldNot(BeEmpty(), "Please, setup GOOGLE_APPLICATION_CREDENTIALS environment variable for test with GCP")
 }

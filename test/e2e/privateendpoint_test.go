@@ -44,7 +44,7 @@ var _ = Describe("Private Endpoints", Label("private-endpoint"), FlakeAttempts(3
 	_ = BeforeEach(OncePerOrdered, func() {
 		checkUpAWSEnvironment()
 		checkUpAzureEnvironment()
-		checkNSetUpGCPEnvironment()
+		checkGCPEnvironment()
 	})
 
 	_ = AfterEach(func() {
@@ -252,7 +252,7 @@ var _ = Describe("Migrate private endpoints from sub-resources to separate custo
 	_ = BeforeEach(func() {
 		checkUpAWSEnvironment()
 		checkUpAzureEnvironment()
-		checkNSetUpGCPEnvironment()
+		checkGCPEnvironment()
 	})
 
 	_ = AfterEach(func() {
@@ -627,7 +627,7 @@ var _ = Describe("Independent resource should no conflict with sub-resource", La
 	_ = BeforeEach(func() {
 		checkUpAWSEnvironment()
 		checkUpAzureEnvironment()
-		checkNSetUpGCPEnvironment()
+		checkGCPEnvironment()
 	})
 
 	_ = AfterEach(func() {

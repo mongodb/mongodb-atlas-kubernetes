@@ -62,7 +62,7 @@ var _ = Describe("NetworkPeeringController", Label("networkpeering-controller"),
 	_ = BeforeEach(OncePerOrdered, func() {
 		checkUpAWSEnvironment()
 		checkUpAzureEnvironment()
-		checkNSetUpGCPEnvironment()
+		checkGCPEnvironment()
 	})
 
 	_ = AfterEach(func() {

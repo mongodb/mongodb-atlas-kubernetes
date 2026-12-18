@@ -53,7 +53,7 @@ var _ = Describe("DataFederation Private Endpoint", Label("datafederation"), Fla
 	_ = BeforeEach(OncePerOrdered, func(ctx SpecContext) {
 		checkUpAWSEnvironment()
 		checkUpAzureEnvironment()
-		checkNSetUpGCPEnvironment()
+		checkGCPEnvironment()
 		action, err := prepareProviderAction(ctx)
 		Expect(err).To(BeNil())
 		providerAction = action
