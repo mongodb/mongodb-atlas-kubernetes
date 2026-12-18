@@ -190,7 +190,7 @@ func CreateDeploymentWithMultiregion(name string, providerName provider.Provider
 	case provider.ProviderAWS:
 		regions = []string{"US_EAST_1", "US_WEST_2"}
 	case provider.ProviderAzure:
-		regions = []string{"SWEDEN_CENTRAL", "GERMANY_WEST_CENTRAL"}
+		regions = []string{"SPAIN_CENTRAL", "SWITZERLAND_NORTH"}
 	case provider.ProviderGCP:
 		regions = []string{"CENTRAL_US", "EASTERN_US"}
 	}
