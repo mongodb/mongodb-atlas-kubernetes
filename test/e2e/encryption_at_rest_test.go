@@ -55,7 +55,7 @@ var _ = Describe("Encryption at REST test", Label("encryption-at-rest"), func() 
 	_ = BeforeEach(func() {
 		checkUpAWSEnvironment()
 		checkUpAzureEnvironment()
-		checkNSetUpGCPEnvironment()
+		checkGCPEnvironment()
 	})
 
 	_ = AfterEach(func(ctx SpecContext) {

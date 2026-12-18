@@ -54,7 +54,7 @@ var _ = Describe("UserLogin", Label("privatelink"), func() {
 	_ = BeforeEach(OncePerOrdered, func(ctx SpecContext) {
 		checkUpAWSEnvironment()
 		checkUpAzureEnvironment()
-		checkNSetUpGCPEnvironment()
+		checkGCPEnvironment()
 
 		action, err := prepareProviderAction(ctx)
 		Expect(err).To(BeNil())

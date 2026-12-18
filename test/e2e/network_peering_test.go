@@ -39,7 +39,7 @@ var _ = Describe("NetworkPeering", Label("networkpeering"), FlakeAttempts(2), fu
 	_ = BeforeEach(OncePerOrdered, func() {
 		checkUpAWSEnvironment()
 		checkUpAzureEnvironment()
-		checkNSetUpGCPEnvironment()
+		checkGCPEnvironment()
 	})
 
 	_ = AfterEach(func() {
