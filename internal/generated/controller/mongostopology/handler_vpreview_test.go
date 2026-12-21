@@ -220,6 +220,28 @@ func TestHandleDeleting(t *testing.T) {
 			want: nextStateResult(constate.StateDeleted, "Deleted."),
 		},
 		{
+			title: "delete targets recorded cluster after spec rename",
+			mongosTopology: func() *akov2generated.MongosTopology {
+				topology := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
+				topology.Spec.Vpreview.Entry.ClusterName = new("renamed-cluster")
+				return topology
+			}(),
+			atlasDeleteTopologyFunc: func() (*http.Response, error) {
+				return nil, nil
+			},
+			want: nextStateResult(constate.StateDeleted, "Deleted."),
+		},
+		{
+			title: "missing recorded cluster name prevents Atlas deletion",
+			mongosTopology: func() *akov2generated.MongosTopology {
+				topology := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
+				topology.Status.Vpreview.ClusterName = nil
+				return topology
+			}(),
+			want:    constate.Result{NextState: constate.StateDeleting},
+			wantErr: "cannot delete mongos topology without a recorded clusterName",
+		},
+		{
 			title:          "topology already gone from Atlas",
 			mongosTopology: withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName)),
 			atlasDeleteTopologyFunc: func() (*http.Response, error) {
@@ -260,7 +282,9 @@ func TestHandleDeleting(t *testing.T) {
 			if tc.atlasDeleteTopologyFunc != nil {
 				rsp, err := tc.atlasDeleteTopologyFunc()
 				req := preview.DeleteGroupMongosTopologyApiRequest{ApiService: clustersAPI}
-				clustersAPI.EXPECT().DeleteGroupMongosTopologyWithParams(mock.Anything, mock.Anything).Return(req)
+				clustersAPI.EXPECT().DeleteGroupMongosTopologyWithParams(mock.Anything, &preview.DeleteGroupMongosTopologyApiParams{
+					GroupId: testGroupID, ClusterName: testClusterName,
+				}).Return(req)
 				clustersAPI.EXPECT().DeleteGroupMongosTopologyExecute(req).Return(rsp, err)
 			}
 
@@ -480,7 +504,7 @@ func setGroupRef(topology *akov2generated.MongosTopology, groupRef string) *akov
 
 func withStatus(topology *akov2generated.MongosTopology) *akov2generated.MongosTopology {
 	topology.Status = akov2generated.MongosTopologyStatus{
-		Vpreview: &akov2generated.MongosTopologyStatusVpreview{},
+		Vpreview: &akov2generated.MongosTopologyStatusVpreview{ClusterName: new(testClusterName)},
 	}
 	return topology
 }

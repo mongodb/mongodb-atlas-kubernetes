@@ -198,6 +198,11 @@ func (h *Handlervpreview) HandleDeletionRequested(ctx context.Context, mongostop
 
 // HandleDeleting handles the deleting state for version vpreview
 func (h *Handlervpreview) HandleDeleting(ctx context.Context, mongostopology *akov2generated.MongosTopology) (constate.Result, error) {
+	status := mongostopology.Status.Vpreview
+	if status == nil || status.ClusterName == nil || *status.ClusterName == "" {
+		return constate.ErrorState(constate.StateDeleting, fmt.Errorf("cannot delete mongos topology without a recorded clusterName"))
+	}
+
 	deps, err := h.getDependencies(ctx, mongostopology)
 	if err != nil {
 		return constate.ErrorState(constate.StateDeleting, fmt.Errorf("failed to get dependencies: %w", err))
@@ -207,6 +212,8 @@ func (h *Handlervpreview) HandleDeleting(ctx context.Context, mongostopology *ak
 	if err := h.translator.ToAPI(params, mongostopology, deps...); err != nil {
 		return constate.ErrorState(constate.StateDeleting, fmt.Errorf("failed to translate mongos topology api params: %w", err))
 	}
+	// The spec may contain a rename that reconciliation rejected.
+	params.ClusterName = *status.ClusterName
 
 	_, err = h.atlasClient.ClustersAPI.DeleteGroupMongosTopologyWithParams(ctx, params).Execute()
 	switch {
