@@ -28,11 +28,9 @@ import (
 )
 
 // sdkClientFieldNameForPackage returns the ClientSet field name for the given SDK package.
-// Dated stable packages map to SdkClient20250312; the preview package (dev-latest SDK
-// pinned for preview-backed resources) maps to SdkClientPreview. Check the preview
-// module path first: "atlas-sdk-go" also matches the generic "atlas-sdk" substring.
+// Check the exact preview package before the broader Atlas SDK match.
 func sdkClientFieldNameForPackage(pkg string) string {
-	if strings.Contains(pkg, "atlas-sdk-go") {
+	if pkg == "github.com/mongodb/atlas-sdk-go/admin" {
 		return "SdkClientPreview"
 	}
 	if strings.Contains(pkg, "atlas-sdk") {
