@@ -51,8 +51,37 @@ func NewHandlervpreview(kubeClient client.Client, atlasClient *vpreviewsdk.APICl
 // that counts as reconciled.
 const topoStatusActive = "ACTIVE"
 
+// validateImmutableFields rejects spec changes that would silently redirect reconciliation
+// to a different Atlas resource. The topology is keyed by cluster name: after the initial
+// create, a rename would point updates and deletes at another topology (or stage a new one)
+// while abandoning the one AKO already manages. The openapi2crd toolchain has no generic
+// CEL extension plugin yet, so the guard lives here; a CEL rule (self == oldSelf) is the
+// durable fix.
+func (h *Handlervpreview) validateImmutableFields(mongostopology *akov2generated.MongosTopology) error {
+	if mongostopology.Spec.Vpreview == nil || mongostopology.Spec.Vpreview.Entry == nil {
+		return nil
+	}
+	name := mongostopology.Spec.Vpreview.Entry.ClusterName
+	if name == nil {
+		return nil
+	}
+	if mongostopology.Status.Vpreview != nil &&
+		mongostopology.Status.Vpreview.ClusterName != nil &&
+		*mongostopology.Status.Vpreview.ClusterName != *name {
+		return fmt.Errorf("clusterName cannot be modified after creation: %s -> %s",
+			*mongostopology.Status.Vpreview.ClusterName, *name)
+	}
+	return nil
+}
+
 // HandleInitial handles the initial state for version vpreview
 func (h *Handlervpreview) HandleInitial(ctx context.Context, mongostopology *akov2generated.MongosTopology) (constate.Result, error) {
+	if mongostopology.Spec.Vpreview == nil || mongostopology.Spec.Vpreview.Entry == nil {
+		return constate.ErrorState(constate.StateInitial, reconcile.TerminalError(fmt.Errorf("spec.vpreview.entry is required")))
+	}
+	if err := h.validateImmutableFields(mongostopology); err != nil {
+		return constate.ErrorState(constate.StateInitial, reconcile.TerminalError(err))
+	}
 	deps, err := h.getDependencies(ctx, mongostopology)
 	if err != nil {
 		return constate.ErrorState(constate.StateInitial, fmt.Errorf("failed to get dependencies: %w", err))
@@ -112,8 +141,17 @@ func (h *Handlervpreview) HandleImportRequested(ctx context.Context, mongostopol
 		return constate.ErrorState(constate.StateImportRequested, fmt.Errorf("missing mongodb.com/external-name annotation"))
 	}
 
+	// The external name must be persisted into the spec, not just used for the status
+	// read: later handlers read spec.vpreview.entry.clusterName for every update and
+	// delete, and the constate patcher never applies spec changes.
 	topologyCopy := mongostopology.DeepCopy()
+	if topologyCopy.Spec.Vpreview.Entry == nil {
+		topologyCopy.Spec.Vpreview.Entry = &akov2generated.VpreviewEntry{}
+	}
 	topologyCopy.Spec.Vpreview.Entry.ClusterName = &externalName
+	if err := h.kubeClient.Patch(ctx, topologyCopy, client.MergeFrom(mongostopology)); err != nil {
+		return constate.ErrorState(constate.StateImportRequested, fmt.Errorf("failed to persist imported cluster name: %w", err))
+	}
 	if _, err := h.patchStatus(ctx, topologyCopy); err != nil {
 		return constate.ErrorState(constate.StateImportRequested, err)
 	}
@@ -205,6 +243,9 @@ func (h *Handlervpreview) SetupWithManager(mgr controllerruntime.Manager, rec re
 // not be recorded as reconciled, or the idle state would skip sending it after the
 // transition settles.
 func (h *Handlervpreview) handleUpserting(ctx context.Context, mongostopology *akov2generated.MongosTopology, currentState, finalState constate.ResourceState) (constate.Result, error) {
+	if err := h.validateImmutableFields(mongostopology); err != nil {
+		return constate.ErrorState(currentState, reconcile.TerminalError(err))
+	}
 	atlasTopology, err := h.fetchStatus(ctx, mongostopology)
 	if err != nil {
 		return constate.ErrorState(currentState, err)
@@ -217,6 +258,9 @@ func (h *Handlervpreview) handleUpserting(ctx context.Context, mongostopology *a
 
 // handleIdle reconciles drift between the spec and the observed status for the settled states.
 func (h *Handlervpreview) handleIdle(ctx context.Context, mongostopology *akov2generated.MongosTopology, currentState, finalState constate.ResourceState) (constate.Result, error) {
+	if err := h.validateImmutableFields(mongostopology); err != nil {
+		return constate.ErrorState(currentState, reconcile.TerminalError(err))
+	}
 	deps, err := h.getDependencies(ctx, mongostopology)
 	if err != nil {
 		return constate.ErrorState(currentState, fmt.Errorf("failed to get dependencies: %w", err))

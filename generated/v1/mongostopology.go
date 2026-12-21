@@ -132,6 +132,10 @@ type MongosTopologyStatus struct {
 }
 
 type MongosTopologyStatusVpreview struct {
+	// ClusterName Human-readable label that identifies the sharded cluster this
+	// topology belongs to.
+	ClusterName *string `json:"clusterName,omitempty"`
+
 	// EffectiveAutoScaling Autoscaling configuration in effect for the dedicated
 	// mongos tier. Resolves the defaults omitted from `autoScaling`.
 	EffectiveAutoScaling *AutoScaling `json:"effectiveAutoScaling,omitempty"`

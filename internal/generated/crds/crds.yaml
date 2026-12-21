@@ -3424,6 +3424,10 @@ spec:
                 description: The last observed Atlas state of the mongostopology resource
                   for version vpreview.
                 properties:
+                  clusterName:
+                    description: Human-readable label that identifies the sharded
+                      cluster this topology belongs to.
+                    type: string
                   effectiveAutoScaling:
                     description: Autoscaling configuration in effect for the dedicated
                       mongos tier. Resolves the defaults omitted from `autoScaling`.

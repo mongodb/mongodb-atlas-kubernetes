@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/crd2go/constate"
@@ -300,6 +301,88 @@ func TestHandleCreatingDoesNotAdvanceStateTracker(t *testing.T) {
 	require.Equal(t, nextStateResult(constate.StateCreated, "Upserted Mongos Topology."), got)
 	assert.Equal(t, "stale-tracker", topology.Annotations[constate.AnnotationStateTracker],
 		"GET-based status refresh must not advance the state tracker for a generation that was not sent to Atlas")
+}
+
+func TestHandleImportRequested(t *testing.T) {
+	fixture := setupTestFixture(t)
+
+	for _, tc := range []struct {
+		title          string
+		mongosTopology func() *akov2generated.MongosTopology
+		wantErr        string
+	}{
+		{
+			title: "persists external name into the spec",
+			mongosTopology: func() *akov2generated.MongosTopology {
+				topology := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
+				topology.Annotations = map[string]string{"mongodb.com/external-name": "imported-cluster"}
+				return topology
+			},
+		},
+		{
+			title: "initializes missing entry",
+			mongosTopology: func() *akov2generated.MongosTopology {
+				topology := defaultTestTopology(testClusterName, testNamespace)
+				topology.Spec.Vpreview.Entry = nil
+				topology = setGroupRef(topology, testGroupName)
+				topology = withStatus(topology)
+				topology.Annotations = map[string]string{"mongodb.com/external-name": "imported-cluster"}
+				return topology
+			},
+		},
+	} {
+		t.Run(tc.title, func(t *testing.T) {
+			topology := tc.mongosTopology()
+
+			// The constate status patcher uses server-side apply with an apply config that
+			// carries no spec; the fake client replaces the object on apply and would wipe
+			// the spec, which a real API server preserves (fields owned by other managers
+			// are untouched). Assert the spec patch content instead of the store.
+			var specPatchPersisted bool
+			fakeClient := fixture.buildFakeClient(topology, []client.Object{
+				defaultTestGroup(testGroupName, testNamespace, new(testGroupID)),
+			}, &interceptor.Funcs{
+				Patch: func(ctx context.Context, c client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+					if data, err := patch.Data(obj); err == nil && strings.Contains(string(data), "imported-cluster") {
+						specPatchPersisted = true
+					}
+					return c.Patch(ctx, obj, patch, opts...)
+				},
+			})
+
+			clustersAPI := previewmocks.NewClustersAPI(t)
+			req := preview.GetGroupMongosTopologyApiRequest{ApiService: clustersAPI}
+			clustersAPI.EXPECT().GetGroupMongosTopologyWithParams(mock.Anything, mock.Anything).Return(req)
+			clustersAPI.EXPECT().GetGroupMongosTopologyExecute(req).Return(activeTestTopology(), nil, nil)
+
+			handler := fixture.buildHandler(fakeClient, buildAtlasClient(clustersAPI), false)
+
+			ctx := context.Background()
+			got, err := handler.HandleImportRequested(ctx, topology)
+			require.NoError(t, err)
+			require.Equal(t, nextStateResult(constate.StateImported, "Imported Mongos Topology."), got)
+			require.True(t, specPatchPersisted,
+				"the imported name must be persisted into the spec, not only read for status")
+		})
+	}
+}
+
+func TestValidateImmutableFields(t *testing.T) {
+	fixture := setupTestFixture(t)
+
+	renamed := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
+	renamed.Status.Vpreview.ClusterName = new(testClusterName)
+	*renamed.Spec.Vpreview.Entry.ClusterName = "renamed-cluster"
+	fakeClient := fixture.buildFakeClient(renamed, []client.Object{
+		defaultTestGroup(testGroupName, testNamespace, new(testGroupID)),
+	}, nil)
+
+	clustersAPI := previewmocks.NewClustersAPI(t)
+	handler := fixture.buildHandler(fakeClient, buildAtlasClient(clustersAPI), false)
+
+	got, err := handler.HandleCreated(context.Background(), renamed)
+	require.ErrorContains(t, err, "clusterName cannot be modified after creation")
+	require.Equal(t, constate.Result{NextState: constate.StateCreated}, got)
 }
 
 // Helper functions

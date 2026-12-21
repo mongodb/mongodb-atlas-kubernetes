@@ -260,7 +260,6 @@ spec:
             filters:
               skipProperties:
                 - $.autoScaling
-                - $.clusterName
                 - $.instanceSize
                 - $.regionPlacements
 
