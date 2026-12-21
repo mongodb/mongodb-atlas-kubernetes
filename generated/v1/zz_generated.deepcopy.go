@@ -1868,6 +1868,11 @@ func (in *MongosTopologyStatusVpreview) DeepCopyInto(out *MongosTopologyStatusVp
 			}
 		}
 	}
+	if in.GroupId != nil {
+		in, out := &in.GroupId, &out.GroupId
+		*out = new(string)
+		**out = **in
+	}
 	if in.Status != nil {
 		in, out := &in.Status, &out.Status
 		*out = new(string)

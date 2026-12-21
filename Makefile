@@ -937,10 +937,16 @@ manifests-autogen:
 tools/scaffolder/bin/scaffolder:
 	make -C tools/scaffolder build
 
+# AKO requires an explicit topology reference and records the project ID omitted by Atlas responses.
+define mongos-topology-schema
+$(YQ) -i '(select(.metadata.name == "mongostopologies.atlas.generated.mongodb.com") | .spec.versions[].schema.openAPIV3Schema) |= (."x-kubernetes-validations" += [{"rule": "has(self.spec) && has(self.spec.vpreview) && has(self.spec.vpreview.entry) && has(self.spec.vpreview.entry.clusterName)", "message": "spec.vpreview.entry.clusterName is required"}] | .properties.spec.properties.vpreview.properties.entry.properties.clusterName.minLength = 1 | .properties.status.properties.vpreview.properties.groupId = {"description": "Atlas project ID recorded by the operator when it starts managing this topology.", "type": "string"})' $(1)
+endef
+
 gen-crds:
 	@echo "==> Generating CRDs..."
 	$(OPENAPI2CRD) --config $(realpath .)/crd2go/openapi2crd.yaml \
 	--multi-file --output $(realpath .)/config/generated/crd/bases
+	$(call mongos-topology-schema,$(realpath .)/config/generated/crd/bases/mongostopologies.atlas.generated.mongodb.com.yaml)
 ifdef EXPERIMENTAL
 	@echo "==> Generating experimental CRDs..."
 	$(OPENAPI2CRD) --config $(realpath .)/crd2go/openapi2crd.experimental.yaml \
@@ -955,6 +961,7 @@ gen-combined-crds: ## Generate a transient combined CRD file for tooling (crd2go
 	@echo "==> Generating transient combined CRD file..."
 	$(OPENAPI2CRD) --config $(realpath .)/crd2go/openapi2crd.yaml \
 	--output $(realpath .)/config/generated/crd/bases/crds.yaml
+	$(call mongos-topology-schema,$(realpath .)/config/generated/crd/bases/crds.yaml)
 	cp $(realpath .)/config/generated/crd/bases/crds.yaml $(realpath .)/internal/generated/crds/crds.yaml
 ifdef EXPERIMENTAL
 	@echo "==> Generating transient experimental combined CRD file..."

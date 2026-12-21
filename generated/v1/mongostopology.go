@@ -148,6 +148,10 @@ type MongosTopologyStatusVpreview struct {
 	// effect. Resolves the defaults omitted from `regionPlacements`.
 	EffectiveRegionPlacements *[]RegionPlacements `json:"effectiveRegionPlacements,omitempty"`
 
+	// GroupId Atlas project ID recorded by the operator when it starts managing this
+	// topology.
+	GroupId *string `json:"groupId,omitempty"`
+
 	// Status Lifecycle status of the dedicated mongos topology resource. Possible
 	// values are `PENDING_CLUSTER_CREATION`, `CREATING`, `UPDATING`, and `ACTIVE`.
 	Status *string `json:"status,omitempty"`
