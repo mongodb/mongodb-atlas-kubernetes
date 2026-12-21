@@ -220,7 +220,7 @@ func TestHandleDeleting(t *testing.T) {
 			want: nextStateResult(constate.StateDeleted, "Deleted."),
 		},
 		{
-			title: "delete targets recorded cluster after spec rename",
+			title: "delete targets recorded cluster after its spec reference changes",
 			mongosTopology: func() *akov2generated.MongosTopology {
 				topology := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
 				topology.Spec.Vpreview.Entry.ClusterName = new("renamed-cluster")

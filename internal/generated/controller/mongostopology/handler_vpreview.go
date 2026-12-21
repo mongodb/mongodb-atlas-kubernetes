@@ -212,7 +212,7 @@ func (h *Handlervpreview) HandleDeleting(ctx context.Context, mongostopology *ak
 	if err := h.translator.ToAPI(params, mongostopology, deps...); err != nil {
 		return constate.ErrorState(constate.StateDeleting, fmt.Errorf("failed to translate mongos topology api params: %w", err))
 	}
-	// The spec may contain a rename that reconciliation rejected.
+	// An edit to the Kubernetes spec can point at a different Atlas cluster.
 	params.ClusterName = *status.ClusterName
 
 	_, err = h.atlasClient.ClustersAPI.DeleteGroupMongosTopologyWithParams(ctx, params).Execute()
