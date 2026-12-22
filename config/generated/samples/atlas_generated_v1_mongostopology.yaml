@@ -7,8 +7,8 @@ spec:
     name: mongodb-atlas-operator-api-key
   vpreview:
     groupId: 62b6e34b3d91647abb20e7b8
-    clusterName: "my-sharded-cluster"
     entry:
+      clusterName: "my-sharded-cluster"
       instanceSize: "M30"
       autoScaling:
         enabled: true

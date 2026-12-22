@@ -38,10 +38,6 @@ type MongosTopologySpec struct {
 }
 
 type Vpreview struct {
-	// ClusterName Human-readable label that identifies the sharded cluster this
-	// topology belongs to.
-	ClusterName string `json:"clusterName"`
-
 	// Entry The entry fields of the mongostopology resource spec. These fields can be
 	// set for creating and updating mongostopologies.
 	Entry *VpreviewEntry `json:"entry,omitempty"`
@@ -58,6 +54,10 @@ type VpreviewEntry struct {
 	// AutoScaling Autoscaling configuration for the dedicated mongos tier. Default
 	// enabled.
 	AutoScaling *AutoScaling `json:"autoScaling,omitempty"`
+
+	// ClusterName Human-readable label that identifies the sharded cluster this
+	// topology belongs to.
+	ClusterName *string `json:"clusterName,omitempty"`
 
 	// InstanceSize Instance size of the dedicated mongos hosts (for example, `M30`).
 	InstanceSize *string `json:"instanceSize,omitempty"`

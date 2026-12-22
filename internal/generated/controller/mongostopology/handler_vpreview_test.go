@@ -59,26 +59,33 @@ func TestTopologyIdentityAdmission(t *testing.T) {
 	validate, err := cel.VersionValidatorFromFile(t, path, "v1")
 	require.NoError(t, err)
 	version := crd.Spec.Versions[0].Schema.OpenAPIV3Schema.Properties["spec"].Properties["vpreview"]
-	require.Equal(t, []string{"groupId", "clusterName"}, version.Required)
-	require.Equal(t, "size(self) > 0", version.Properties["clusterName"].XValidations[0].Rule)
+	require.Contains(t, version.Required, "groupId")
 	require.NotContains(t, version.Properties, "groupRef")
 
-	object := map[string]any{"spec": map[string]any{
-		"connectionSecretRef": map[string]any{"name": "atlas-credentials"},
-		"vpreview": map[string]any{
-			"clusterName": testClusterName,
-			"groupId":     testGroupID,
-		},
-	}}
-	require.Empty(t, validate(object, nil))
-	empty := map[string]any{"spec": map[string]any{"vpreview": map[string]any{
-		"clusterName": "",
-	}}}
-	require.ErrorContains(t, validate(empty, nil).ToAggregate(), "clusterName cannot be empty")
-	old := map[string]any{"spec": map[string]any{"vpreview": map[string]any{
-		"clusterName": "another-cluster",
-	}}}
-	require.ErrorContains(t, validate(object, old).ToAggregate(), "clusterName cannot be modified after creation")
+	object := func(groupID, clusterName string) map[string]any {
+		return map[string]any{"spec": map[string]any{
+			"connectionSecretRef": map[string]any{"name": "atlas-credentials"},
+			"vpreview": map[string]any{
+				"groupId": groupID,
+				"entry":   map[string]any{"clusterName": clusterName},
+			},
+		}}
+	}
+	current := object(testGroupID, testClusterName)
+	require.Empty(t, validate(current, nil))
+	require.ErrorContains(t, validate(object(testGroupID, ""), nil).ToAggregate(), "clusterName cannot be empty")
+	require.ErrorContains(t, validate(object("", testClusterName), nil).ToAggregate(), "groupId cannot be empty")
+	require.ErrorContains(t, validate(object(testGroupID, "another-cluster"), current).ToAggregate(), "clusterName cannot be modified after creation")
+	require.ErrorContains(t, validate(object("32b6e34b3d91647abb20e7b8", testClusterName), current).ToAggregate(), "groupId cannot be modified after creation")
+	for _, path := range [][]string{{"spec"}, {"spec", "vpreview"}, {"spec", "vpreview", "entry"}, {"spec", "vpreview", "entry", "clusterName"}} {
+		updated := object(testGroupID, testClusterName)
+		parent := updated
+		for _, key := range path[:len(path)-1] {
+			parent = parent[key].(map[string]any)
+		}
+		delete(parent, path[len(path)-1])
+		require.ErrorContains(t, validate(updated, current).ToAggregate(), "spec.vpreview.entry.clusterName is required", "removed %v", path)
+	}
 }
 
 func TestHandleInitial(t *testing.T) {
@@ -144,7 +151,9 @@ func TestHandleInitial(t *testing.T) {
 			if tc.atlasCreateTopologyFunc != nil {
 				topology, rsp, err := tc.atlasCreateTopologyFunc()
 				req := preview.CreateGroupMongosTopologyApiRequest{ApiService: clustersAPI}
-				clustersAPI.EXPECT().CreateGroupMongosTopologyWithParams(mock.Anything, mock.Anything).Return(req)
+				clustersAPI.EXPECT().CreateGroupMongosTopologyWithParams(mock.Anything, mock.MatchedBy(func(params *preview.CreateGroupMongosTopologyApiParams) bool {
+					return params.GroupId == testGroupID && params.MongosTopologyCreateRequest.GetClusterName() == testClusterName
+				})).Return(req)
 				clustersAPI.EXPECT().CreateGroupMongosTopologyExecute(req).Return(topology, rsp, err)
 			}
 			if tc.atlasGetTopologyFunc != nil {
@@ -413,9 +422,9 @@ func defaultTestTopology(name, namespace string) *akov2generated.MongosTopology 
 		Namespace: namespace,
 		Spec: akov2generated.MongosTopologySpec{
 			Vpreview: &akov2generated.Vpreview{
-				ClusterName: name,
 				GroupId:     testGroupID,
 				Entry: &akov2generated.VpreviewEntry{
+					ClusterName:  new(name),
 					InstanceSize: new("M30"),
 				},
 			},

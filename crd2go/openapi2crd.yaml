@@ -263,18 +263,24 @@ spec:
             name: vpreview
           parameters:
             path:
-              name: '/api/atlas/v2/groups/{groupId}/mongosTopologies/{clusterName}'
-              verb: patch
+              name: '/api/atlas/v2/groups/{groupId}/mongosTopologies'
+              verb: post
+            extensions:
+              - property: groupId
+                x-kubernetes-validations:
+                  - rule: size(self) > 0
+                    message: groupId cannot be empty
+          entry:
+            schema: 'MongosTopologyCreateRequest'
             extensions:
               - property: clusterName
                 x-kubernetes-validations:
                   - rule: size(self) > 0
                     message: clusterName cannot be empty
-          entry:
-            schema: 'MongosTopologyCreateRequest'
+                  - rule: self == oldSelf
+                    message: clusterName cannot be modified after creation
             filters:
               skipProperties:
-                - $.clusterName
                 - $.effectiveAutoScaling
                 - $.effectiveInstanceSize
                 - $.effectiveRegionPlacements

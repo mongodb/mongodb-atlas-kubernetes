@@ -53,8 +53,8 @@ const topoStatusActive = "ACTIVE"
 
 // HandleInitial handles the initial state for version vpreview
 func (h *Handlervpreview) HandleInitial(ctx context.Context, mongostopology *akov2generated.MongosTopology) (constate.Result, error) {
-	if spec := mongostopology.Spec.Vpreview; spec == nil || spec.ClusterName == "" || spec.GroupId == "" {
-		return constate.ErrorState(constate.StateInitial, reconcile.TerminalError(fmt.Errorf("spec.vpreview.clusterName and groupId are required")))
+	if spec := mongostopology.Spec.Vpreview; spec == nil || spec.Entry == nil || spec.Entry.ClusterName == nil || *spec.Entry.ClusterName == "" || spec.GroupId == "" {
+		return constate.ErrorState(constate.StateInitial, reconcile.TerminalError(fmt.Errorf("spec.vpreview.entry.clusterName and spec.vpreview.groupId are required")))
 	}
 
 	body := &vpreviewsdk.MongosTopologyCreateRequest{}
@@ -108,8 +108,8 @@ func (h *Handlervpreview) HandleImportRequested(ctx context.Context, mongostopol
 	if !ok || externalName == "" {
 		return constate.ErrorState(constate.StateImportRequested, fmt.Errorf("missing mongodb.com/external-name annotation"))
 	}
-	if externalName != mongostopology.Spec.Vpreview.ClusterName {
-		return constate.ErrorState(constate.StateImportRequested, reconcile.TerminalError(fmt.Errorf("mongodb.com/external-name must match spec.vpreview.clusterName")))
+	if spec := mongostopology.Spec.Vpreview; spec == nil || spec.Entry == nil || spec.Entry.ClusterName == nil || *spec.Entry.ClusterName != externalName {
+		return constate.ErrorState(constate.StateImportRequested, reconcile.TerminalError(fmt.Errorf("mongodb.com/external-name must match spec.vpreview.entry.clusterName")))
 	}
 	if _, err := h.patchStatus(ctx, mongostopology); err != nil {
 		return constate.ErrorState(constate.StateImportRequested, err)

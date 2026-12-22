@@ -2494,6 +2494,11 @@ func (in *VpreviewEntry) DeepCopyInto(out *VpreviewEntry) {
 		*out = new(AutoScaling)
 		(*in).DeepCopyInto(*out)
 	}
+	if in.ClusterName != nil {
+		in, out := &in.ClusterName, &out.ClusterName
+		*out = new(string)
+		**out = **in
+	}
 	if in.InstanceSize != nil {
 		in, out := &in.InstanceSize, &out.InstanceSize
 		*out = new(string)
