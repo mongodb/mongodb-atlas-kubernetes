@@ -1,0 +1,22 @@
+apiVersion: atlas.generated.mongodb.com/v1
+kind: MongosTopology
+metadata:
+  name: my-mongos-topology
+spec:
+  connectionSecretRef:
+    name: mongodb-atlas-operator-api-key
+  vpreview:
+    groupId: 62b6e34b3d91647abb20e7b8
+    entry:
+      clusterName: "my-sharded-cluster"
+      instanceSize: "M30"
+      autoScaling:
+        enabled: true
+        maxInstanceSize: "M80"
+      regionPlacements:
+        - providerName: "AWS"
+          regionName: "US_EAST_1"
+          nodeCount: 2
+          autoScaling:
+            minNodeCount: 2
+            maxNodeCount: 10

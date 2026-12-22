@@ -25,6 +25,8 @@ import (
 
 	"github.com/mongodb-forks/digest"
 	v20250312 "go.mongodb.org/atlas-sdk/v20250312029/admin"
+
+	preview "github.com/mongodb/atlas-sdk-go/admin"
 	"go.uber.org/zap"
 	"golang.org/x/oauth2"
 
@@ -48,6 +50,10 @@ type Provider interface {
 
 type ClientSet struct {
 	SdkClient20250312 *v20250312.APIClient
+	// SdkClientPreview serves the MongosTopology CRD against the preview Atlas API
+	// (dev-latest SDK pinned at a fixed commit). Promote to a dated stable client when
+	// the dedicated mongos API graduates.
+	SdkClientPreview *preview.APIClient
 }
 
 type ProductionProvider struct {
@@ -182,7 +188,16 @@ func NewSDKClientSet(domain string, httpClient *http.Client) (*ClientSet, error)
 		return nil, err
 	}
 
+	clientPreview, err := preview.NewClient(
+		preview.UseBaseURL(domain),
+		preview.UseHTTPClient(httpClient),
+		preview.UseUserAgent(operatorUserAgent()))
+	if err != nil {
+		return nil, err
+	}
+
 	return &ClientSet{
 		SdkClient20250312: clientv20250312,
+		SdkClientPreview:  clientPreview,
 	}, nil
 }

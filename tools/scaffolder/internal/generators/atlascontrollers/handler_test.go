@@ -38,6 +38,8 @@ metadata:
               x-atlas-sdk-version: go.mongodb.org/atlas-sdk/v20250312008/admin
             v20250401:
               x-atlas-sdk-version: go.mongodb.org/atlas-sdk/v20250401001/admin
+            vpreview:
+              x-atlas-sdk-version: github.com/mongodb/atlas-sdk-go/admin
 spec:
   group: atlas.generated.mongodb.com
   names:
@@ -53,6 +55,8 @@ spec:
               v20250312:
                 type: object
               v20250401:
+                type: object
+              vpreview:
                 type: object
 `
 
@@ -85,6 +89,14 @@ spec:
 
 	v2Handler := filepath.Join(controllerDir, "resource", "handler_v20250401.go")
 	assert.FileExists(t, v2Handler)
+
+	previewHandler := filepath.Join(controllerDir, "resource", "handler_vpreview.go")
+	assert.FileExists(t, previewHandler)
+
+	// The preview SDK package must select the preview client, and the dated packages
+	// must keep the stable client.
+	assert.Contains(t, contentStr, "atlasClients.SdkClientPreview")
+	assert.Contains(t, contentStr, "atlasClients.SdkClient20250312")
 }
 
 func TestGeneratedHelperFunctions(t *testing.T) {
