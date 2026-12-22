@@ -49,7 +49,7 @@ const (
 	testGroupID     = "62b6e34b3d91647abb20e7b8"
 )
 
-func TestClusterNameAdmission(t *testing.T) {
+func TestTopologyIdentityAdmission(t *testing.T) {
 	crd, err := crds.EmbeddedCRD("MongosTopology")
 	require.NoError(t, err)
 	data, err := yaml.Marshal(crd)
@@ -59,15 +59,26 @@ func TestClusterNameAdmission(t *testing.T) {
 	validate, err := cel.VersionValidatorFromFile(t, path, "v1")
 	require.NoError(t, err)
 	version := crd.Spec.Versions[0].Schema.OpenAPIV3Schema.Properties["spec"].Properties["vpreview"]
-	require.Equal(t, new(int64(1)), version.Properties["entry"].Properties["clusterName"].MinLength)
+	require.Equal(t, []string{"groupId", "clusterName"}, version.Required)
+	require.Equal(t, "size(self) > 0", version.Properties["clusterName"].XValidations[0].Rule)
+	require.NotContains(t, version.Properties, "groupRef")
 
-	spec := map[string]any{"groupRef": map[string]any{"name": testGroupName}}
-	object := map[string]any{"spec": map[string]any{"vpreview": spec}}
-	require.ErrorContains(t, validate(object, nil).ToAggregate(), "spec.vpreview.entry.clusterName is required")
-	spec["entry"] = map[string]any{}
-	require.ErrorContains(t, validate(object, nil).ToAggregate(), "spec.vpreview.entry.clusterName is required")
-	spec["entry"] = map[string]any{"clusterName": testClusterName}
+	object := map[string]any{"spec": map[string]any{
+		"connectionSecretRef": map[string]any{"name": "atlas-credentials"},
+		"vpreview": map[string]any{
+			"clusterName": testClusterName,
+			"groupId":     testGroupID,
+		},
+	}}
 	require.Empty(t, validate(object, nil))
+	empty := map[string]any{"spec": map[string]any{"vpreview": map[string]any{
+		"clusterName": "",
+	}}}
+	require.ErrorContains(t, validate(empty, nil).ToAggregate(), "clusterName cannot be empty")
+	old := map[string]any{"spec": map[string]any{"vpreview": map[string]any{
+		"clusterName": "another-cluster",
+	}}}
+	require.ErrorContains(t, validate(object, old).ToAggregate(), "clusterName cannot be modified after creation")
 }
 
 func TestHandleInitial(t *testing.T) {
