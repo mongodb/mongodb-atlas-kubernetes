@@ -16,20 +16,18 @@ package mongostopology
 
 import (
 	"fmt"
-
 	constate "github.com/crd2go/constate"
 	crapi "github.com/crd2go/crapi"
 	vpreviewsdk "github.com/mongodb/atlas-sdk-go/admin"
-	zap "go.uber.org/zap"
-	client "sigs.k8s.io/controller-runtime/pkg/client"
-	cluster "sigs.k8s.io/controller-runtime/pkg/cluster"
-	predicate "sigs.k8s.io/controller-runtime/pkg/predicate"
-
 	akov2generated "github.com/mongodb/mongodb-atlas-kubernetes/v2/generated/v1"
 	atlas "github.com/mongodb/mongodb-atlas-kubernetes/v2/internal/controller/atlas"
 	reconciler "github.com/mongodb/mongodb-atlas-kubernetes/v2/internal/controller/reconciler"
 	crds "github.com/mongodb/mongodb-atlas-kubernetes/v2/internal/generated/crds"
 	handler "github.com/mongodb/mongodb-atlas-kubernetes/v2/pkg/handler"
+	zap "go.uber.org/zap"
+	client "sigs.k8s.io/controller-runtime/pkg/client"
+	cluster "sigs.k8s.io/controller-runtime/pkg/cluster"
+	predicate "sigs.k8s.io/controller-runtime/pkg/predicate"
 )
 
 const (

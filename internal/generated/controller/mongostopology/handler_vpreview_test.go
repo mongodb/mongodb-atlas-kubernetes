@@ -24,13 +24,11 @@ import (
 
 	"github.com/crd2go/constate"
 	crapi "github.com/crd2go/crapi"
-	"github.com/crd2go/crd2go/k8s"
 	preview "github.com/mongodb/atlas-sdk-go/admin"
 	previewmocks "github.com/mongodb/atlas-sdk-go/mockadmin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	client "sigs.k8s.io/controller-runtime/pkg/client"
@@ -89,9 +87,6 @@ func TestHandleInitial(t *testing.T) {
 		{
 			title:          "create mongos topology",
 			mongosTopology: defaultTestTopology(testClusterName, testNamespace),
-			kubeObjects: []client.Object{
-				defaultTestGroup(testGroupName, testNamespace, nil),
-			},
 			atlasCreateTopologyFunc: func() (*preview.MongosTopologyResponse, *http.Response, error) {
 				return activeTestTopology(), nil, nil
 			},
@@ -99,10 +94,7 @@ func TestHandleInitial(t *testing.T) {
 		},
 		{
 			title:          "adopt existing topology",
-			mongosTopology: withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName)),
-			kubeObjects: []client.Object{
-				defaultTestGroup(testGroupName, testNamespace, new(testGroupID)),
-			},
+			mongosTopology: withStatus(defaultTestTopology(testClusterName, testNamespace)),
 			atlasCreateTopologyFunc: func() (*preview.MongosTopologyResponse, *http.Response, error) {
 				apiErr := &preview.GenericOpenAPIError{}
 				apiErr.SetModel(preview.ApiError{ErrorCode: "RESOURCE_ALREADY_EXISTS"})
@@ -116,9 +108,6 @@ func TestHandleInitial(t *testing.T) {
 		{
 			title:          "conflict without prior status is not adopted",
 			mongosTopology: defaultTestTopology(testClusterName, testNamespace),
-			kubeObjects: []client.Object{
-				defaultTestGroup(testGroupName, testNamespace, nil),
-			},
 			atlasCreateTopologyFunc: func() (*preview.MongosTopologyResponse, *http.Response, error) {
 				apiErr := &preview.GenericOpenAPIError{}
 				apiErr.SetModel(preview.ApiError{ErrorCode: "RESOURCE_ALREADY_EXISTS"})
@@ -130,24 +119,15 @@ func TestHandleInitial(t *testing.T) {
 		{
 			title:          "atlas API error",
 			mongosTopology: defaultTestTopology(testClusterName, testNamespace),
-			kubeObjects: []client.Object{
-				defaultTestGroup(testGroupName, testNamespace, new(testGroupID)),
-			},
 			atlasCreateTopologyFunc: func() (*preview.MongosTopologyResponse, *http.Response, error) {
 				return nil, nil, fmt.Errorf("atlas API error: topology creation failed")
 			},
 			want:    constate.Result{NextState: constate.StateInitial},
 			wantErr: "failed to create mongos topology",
 		},
-		{
-			title:          "missing group",
-			mongosTopology: setGroupRef(defaultTestTopology(testClusterName, testNamespace), "not-found"),
-			want:           constate.Result{NextState: constate.StateInitial},
-			wantErr:        "failed to get dependencies: failed to get Group",
-		},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			fakeClient := fixture.buildFakeClient(tc.mongosTopology, tc.kubeObjects, tc.interceptorFuncs)
+			fakeClient := fixture.buildFakeClient(tc.mongosTopology, nil, tc.interceptorFuncs)
 
 			clustersAPI := previewmocks.NewClustersAPI(t)
 			if tc.atlasCreateTopologyFunc != nil {
@@ -185,35 +165,33 @@ func TestHandleDeletionRequested(t *testing.T) {
 	}{
 		{
 			title:              "delete with protection disabled",
-			mongosTopology:     withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName)),
+			mongosTopology:     withStatus(defaultTestTopology(testClusterName, testNamespace)),
 			deletionProtection: false,
 			want:               reenqueueResult(constate.StateDeleting, "Deleting Mongos Topology."),
 		},
 		{
 			title: "delete with keep annotation",
 			mongosTopology: withResourcePolicyKeep(
-				withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName)),
+				withStatus(defaultTestTopology(testClusterName, testNamespace)),
 			),
 			deletionProtection: false,
 			want:               nextStateResult(constate.StateDeleted, "Mongos Topology released."),
 		},
 		{
 			title:              "delete with deletion protection enabled",
-			mongosTopology:     withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName)),
+			mongosTopology:     withStatus(defaultTestTopology(testClusterName, testNamespace)),
 			deletionProtection: true,
 			want:               nextStateResult(constate.StateDeleted, "Mongos Topology released."),
 		},
 		{
 			title:              "delete unmanaged topology",
-			mongosTopology:     setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName),
+			mongosTopology:     defaultTestTopology(testClusterName, testNamespace),
 			deletionProtection: false,
 			want:               nextStateResult(constate.StateDeleted, "Mongos Topology is unmanaged."),
 		},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			fakeClient := fixture.buildFakeClient(tc.mongosTopology, []client.Object{
-				defaultTestGroup(testGroupName, testNamespace, new(testGroupID)),
-			}, nil)
+			fakeClient := fixture.buildFakeClient(tc.mongosTopology, []client.Object{}, nil)
 
 			handler := fixture.buildHandler(fakeClient, buildAtlasClient(previewmocks.NewClustersAPI(t)), tc.deletionProtection)
 
@@ -237,55 +215,15 @@ func TestHandleDeleting(t *testing.T) {
 	}{
 		{
 			title:          "delete accepted",
-			mongosTopology: withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName)),
+			mongosTopology: withStatus(defaultTestTopology(testClusterName, testNamespace)),
 			atlasDeleteTopologyFunc: func() (*http.Response, error) {
 				return nil, nil
 			},
 			want: nextStateResult(constate.StateDeleted, "Deleted."),
 		},
 		{
-			title: "changed cluster reference prevents Atlas deletion",
-			mongosTopology: func() *akov2generated.MongosTopology {
-				topology := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
-				topology.Spec.Vpreview.Entry.ClusterName = new("renamed-cluster")
-				return topology
-			}(),
-			want:    constate.Result{NextState: constate.StateDeleting},
-			wantErr: "clusterName cannot be modified after creation",
-		},
-		{
-			title: "changed resolved project prevents Atlas deletion",
-			mongosTopology: func() *akov2generated.MongosTopology {
-				topology := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
-				topology.Status.Vpreview.GroupId = new("32b6e34b3d91647abb20e7b8")
-				return topology
-			}(),
-			want:    constate.Result{NextState: constate.StateDeleting},
-			wantErr: "restore the Atlas project reference",
-		},
-		{
-			title: "missing recorded project prevents Atlas deletion",
-			mongosTopology: func() *akov2generated.MongosTopology {
-				topology := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
-				topology.Status.Vpreview.GroupId = nil
-				return topology
-			}(),
-			want:    constate.Result{NextState: constate.StateDeleting},
-			wantErr: "without a recorded Atlas project ID",
-		},
-		{
-			title: "missing recorded cluster name prevents Atlas deletion",
-			mongosTopology: func() *akov2generated.MongosTopology {
-				topology := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
-				topology.Status.Vpreview.ClusterName = nil
-				return topology
-			}(),
-			want:    constate.Result{NextState: constate.StateDeleting},
-			wantErr: "cannot delete mongos topology without a recorded clusterName",
-		},
-		{
 			title:          "topology already gone from Atlas",
-			mongosTopology: withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName)),
+			mongosTopology: withStatus(defaultTestTopology(testClusterName, testNamespace)),
 			atlasDeleteTopologyFunc: func() (*http.Response, error) {
 				apiErr := &preview.GenericOpenAPIError{}
 				apiErr.SetModel(preview.ApiError{ErrorCode: "NOT_FOUND"})
@@ -295,7 +233,7 @@ func TestHandleDeleting(t *testing.T) {
 		},
 		{
 			title:          "cluster and staged topology already gone from Atlas",
-			mongosTopology: withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName)),
+			mongosTopology: withStatus(defaultTestTopology(testClusterName, testNamespace)),
 			atlasDeleteTopologyFunc: func() (*http.Response, error) {
 				apiErr := &preview.GenericOpenAPIError{}
 				apiErr.SetModel(preview.ApiError{ErrorCode: "CLUSTER_NOT_FOUND"})
@@ -305,7 +243,7 @@ func TestHandleDeleting(t *testing.T) {
 		},
 		{
 			title:          "transition in progress requeues",
-			mongosTopology: withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName)),
+			mongosTopology: withStatus(defaultTestTopology(testClusterName, testNamespace)),
 			atlasDeleteTopologyFunc: func() (*http.Response, error) {
 				apiErr := &preview.GenericOpenAPIError{}
 				apiErr.SetModel(preview.ApiError{ErrorCode: "MONGOS_TOPOLOGY_TRANSITION_IN_PROGRESS"})
@@ -316,9 +254,7 @@ func TestHandleDeleting(t *testing.T) {
 		},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			fakeClient := fixture.buildFakeClient(tc.mongosTopology, []client.Object{
-				defaultTestGroup(testGroupName, testNamespace, new(testGroupID)),
-			}, nil)
+			fakeClient := fixture.buildFakeClient(tc.mongosTopology, []client.Object{}, nil)
 
 			clustersAPI := previewmocks.NewClustersAPI(t)
 			if tc.atlasDeleteTopologyFunc != nil {
@@ -349,11 +285,9 @@ func TestHandleCreatingDoesNotAdvanceStateTracker(t *testing.T) {
 	topology := defaultTestTopology(testClusterName, testNamespace)
 	topology.Generation = 2
 	topology.Annotations = map[string]string{constate.AnnotationStateTracker: "stale-tracker"}
-	topology = withStatus(setGroupRef(topology, testGroupName))
+	topology = withStatus(topology)
 
-	fakeClient := fixture.buildFakeClient(topology, []client.Object{
-		defaultTestGroup(testGroupName, testNamespace, new(testGroupID)),
-	}, nil)
+	fakeClient := fixture.buildFakeClient(topology, nil, nil)
 
 	clustersAPI := previewmocks.NewClustersAPI(t)
 	req := preview.GetGroupMongosTopologyApiRequest{ApiService: clustersAPI}
@@ -374,22 +308,15 @@ func TestHandleImportRequested(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		annotation string
-		omitEntry  bool
 		wantErr    string
 	}{
 		{name: "matching cluster name", annotation: testClusterName},
 		{name: "mismatched cluster name", annotation: "another-cluster", wantErr: "must match"},
-		{name: "missing entry", annotation: testClusterName, omitEntry: true, wantErr: "must match"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			topology := setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName)
+			topology := defaultTestTopology(testClusterName, testNamespace)
 			topology.Annotations = map[string]string{"mongodb.com/external-name": tc.annotation}
-			if tc.omitEntry {
-				topology.Spec.Vpreview.Entry = nil
-			}
-			kubeClient := fixture.buildFakeClient(topology, []client.Object{
-				defaultTestGroup(testGroupName, testNamespace, new(testGroupID)),
-			}, &interceptor.Funcs{
+			kubeClient := fixture.buildFakeClient(topology, []client.Object{}, &interceptor.Funcs{
 				Patch: func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error {
 					t.Fatal("import must not patch the spec")
 					return nil
@@ -413,44 +340,8 @@ func TestHandleImportRequested(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Equal(t, constate.StateImported, got.NextState)
-			stored := &akov2generated.MongosTopology{}
-			require.NoError(t, kubeClient.Get(ctx, client.ObjectKeyFromObject(topology), stored))
-			require.NotNil(t, stored.Status.Vpreview)
-			require.Equal(t, new(testGroupID), stored.Status.Vpreview.GroupId)
 		})
 	}
-}
-
-func TestValidateImmutableFields(t *testing.T) {
-	fixture := setupTestFixture(t)
-
-	renamed := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
-	renamed.Status.Vpreview.ClusterName = new(testClusterName)
-	*renamed.Spec.Vpreview.Entry.ClusterName = "renamed-cluster"
-	fakeClient := fixture.buildFakeClient(renamed, []client.Object{
-		defaultTestGroup(testGroupName, testNamespace, new(testGroupID)),
-	}, nil)
-
-	clustersAPI := previewmocks.NewClustersAPI(t)
-	handler := fixture.buildHandler(fakeClient, buildAtlasClient(clustersAPI), false)
-
-	got, err := handler.HandleCreated(context.Background(), renamed)
-	require.ErrorContains(t, err, "clusterName cannot be modified after creation")
-	require.Equal(t, constate.Result{NextState: constate.StateCreated}, got)
-}
-
-func TestHandleCreatedRejectsChangedProject(t *testing.T) {
-	fixture := setupTestFixture(t)
-	topology := withStatus(setGroupRef(defaultTestTopology(testClusterName, testNamespace), testGroupName))
-	topology.Annotations = map[string]string{constate.AnnotationStateTracker: constate.ComputeStateTracker(topology)}
-	kubeClient := fixture.buildFakeClient(topology, []client.Object{
-		defaultTestGroup(testGroupName, testNamespace, new("32b6e34b3d91647abb20e7b8")),
-	}, nil)
-	handler := fixture.buildHandler(kubeClient, buildAtlasClient(previewmocks.NewClustersAPI(t)), false)
-
-	got, err := handler.HandleCreated(context.Background(), topology)
-	require.ErrorContains(t, err, "restore the Atlas project reference")
-	require.Equal(t, constate.StateCreated, got.NextState)
 }
 
 // Helper functions
@@ -511,24 +402,11 @@ func defaultTestTopology(name, namespace string) *akov2generated.MongosTopology 
 		Namespace: namespace,
 		Spec: akov2generated.MongosTopologySpec{
 			Vpreview: &akov2generated.Vpreview{
+				ClusterName: name,
+				GroupId:     testGroupID,
 				Entry: &akov2generated.VpreviewEntry{
-					ClusterName:  new(name),
 					InstanceSize: new("M30"),
 				},
-			},
-		},
-	}
-}
-
-func defaultTestGroup(name, namespace string, id *string) *akov2generated.Group {
-	return &akov2generated.Group{
-		Kind:       "Group",
-		APIVersion: "atlas.generated.mongodb.com/v1",
-		Name:       name,
-		Namespace:  namespace,
-		Status: akov2generated.GroupStatus{
-			V20250312: &akov2generated.GroupStatusV20250312{
-				Id: id,
 			},
 		},
 	}
@@ -541,17 +419,9 @@ func activeTestTopology() *preview.MongosTopologyResponse {
 	}
 }
 
-func setGroupRef(topology *akov2generated.MongosTopology, groupRef string) *akov2generated.MongosTopology {
-	topology.Spec.Vpreview.GroupRef = &k8s.LocalReference{Name: groupRef}
-	return topology
-}
-
 func withStatus(topology *akov2generated.MongosTopology) *akov2generated.MongosTopology {
 	topology.Status = akov2generated.MongosTopologyStatus{
-		Vpreview: &akov2generated.MongosTopologyStatusVpreview{
-			ClusterName: new(testClusterName),
-			GroupId:     new(testGroupID),
-		},
+		Vpreview: &akov2generated.MongosTopologyStatusVpreview{},
 	}
 	return topology
 }
@@ -611,6 +481,5 @@ func translatorFromEmbeddedCRD(scheme *runtime.Scheme, kind, apiVersion, majorVe
 func createTestScheme(t *testing.T) *runtime.Scheme {
 	scheme := runtime.NewScheme()
 	require.NoError(t, akov2generated.AddToScheme(scheme))
-	require.NoError(t, corev1.AddToScheme(scheme))
 	return scheme
 }

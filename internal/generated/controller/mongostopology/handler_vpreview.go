@@ -51,46 +51,10 @@ func NewHandlervpreview(kubeClient client.Client, atlasClient *vpreviewsdk.APICl
 // that counts as reconciled.
 const topoStatusActive = "ACTIVE"
 
-// validateImmutableFields checks that the spec still references the recorded Atlas cluster.
-func (h *Handlervpreview) validateImmutableFields(mongostopology *akov2generated.MongosTopology) error {
-	status := mongostopology.Status.Vpreview
-	if status != nil && status.ClusterName != nil {
-		spec := mongostopology.Spec.Vpreview
-		if spec == nil || spec.Entry == nil || spec.Entry.ClusterName == nil || *spec.Entry.ClusterName != *status.ClusterName {
-			return reconcile.TerminalError(fmt.Errorf("restore spec.vpreview.entry.clusterName to %q: clusterName cannot be modified after creation", *status.ClusterName))
-		}
-	}
-	return nil
-}
-
-func verifyRecordedProject(mongostopology *akov2generated.MongosTopology, groupID string) error {
-	status := mongostopology.Status.Vpreview
-	if status == nil {
-		return nil
-	}
-	if status.GroupId == nil || *status.GroupId == "" {
-		return reconcile.TerminalError(fmt.Errorf("cannot verify mongos topology identity without a recorded Atlas project ID"))
-	}
-	if *status.GroupId != groupID {
-		return reconcile.TerminalError(fmt.Errorf("restore the Atlas project reference to %q: it resolves to %q", *status.GroupId, groupID))
-	}
-	return nil
-}
-
 // HandleInitial handles the initial state for version vpreview
 func (h *Handlervpreview) HandleInitial(ctx context.Context, mongostopology *akov2generated.MongosTopology) (constate.Result, error) {
-	if mongostopology.Spec.Vpreview == nil || mongostopology.Spec.Vpreview.Entry == nil {
-		return constate.ErrorState(constate.StateInitial, reconcile.TerminalError(fmt.Errorf("spec.vpreview.entry is required")))
-	}
-	if name := mongostopology.Spec.Vpreview.Entry.ClusterName; name == nil || *name == "" {
-		return constate.ErrorState(constate.StateInitial, reconcile.TerminalError(fmt.Errorf("spec.vpreview.entry.clusterName is required")))
-	}
-	if err := h.validateImmutableFields(mongostopology); err != nil {
-		return constate.ErrorState(constate.StateInitial, err)
-	}
-	deps, err := h.getDependencies(ctx, mongostopology)
-	if err != nil {
-		return constate.ErrorState(constate.StateInitial, fmt.Errorf("failed to get dependencies: %w", err))
+	if spec := mongostopology.Spec.Vpreview; spec == nil || spec.ClusterName == "" || spec.GroupId == "" {
+		return constate.ErrorState(constate.StateInitial, reconcile.TerminalError(fmt.Errorf("spec.vpreview.clusterName and groupId are required")))
 	}
 
 	body := &vpreviewsdk.MongosTopologyCreateRequest{}
@@ -98,14 +62,10 @@ func (h *Handlervpreview) HandleInitial(ctx context.Context, mongostopology *ako
 		MongosTopologyCreateRequest: body,
 	}
 
-	if err := h.translator.ToAPI(params, mongostopology, deps...); err != nil {
+	if err := h.translator.ToAPI(params, mongostopology); err != nil {
 		return constate.ErrorState(constate.StateInitial, fmt.Errorf("failed to translate mongos topology api params: %w", err))
 	}
-	if err := verifyRecordedProject(mongostopology, params.GroupId); err != nil {
-		return constate.ErrorState(constate.StateInitial, err)
-	}
-
-	if err := h.translator.ToAPI(body, mongostopology, deps...); err != nil {
+	if err := h.translator.ToAPI(body, mongostopology); err != nil {
 		return constate.ErrorState(constate.StateInitial, fmt.Errorf("failed to translate mongos topology create request: %w", err))
 	}
 
@@ -116,10 +76,10 @@ func (h *Handlervpreview) HandleInitial(ctx context.Context, mongostopology *ako
 		// is managed by something else (UI, API, another tool). Adopting it would let a CR
 		// deletion remove a tier AKO never created. Return an error so the user can import
 		// explicitly or pick another cluster name.
-		if mongostopology.Status.Vpreview == nil || mongostopology.Status.Vpreview.ClusterName == nil {
+		if mongostopology.Status.Vpreview == nil {
 			return constate.ErrorState(constate.StateInitial, fmt.Errorf("failed to create mongos topology: %w", err))
 		}
-		existing, fetchErr := h.fetchStatus(ctx, mongostopology, deps...)
+		existing, fetchErr := h.fetchStatus(ctx, mongostopology)
 		if fetchErr != nil {
 			return constate.ErrorState(constate.StateInitial, fetchErr)
 		}
@@ -132,11 +92,9 @@ func (h *Handlervpreview) HandleInitial(ctx context.Context, mongostopology *ako
 	if _, err := h.translator.FromAPI(topologyCopy, atlasTopology); err != nil {
 		return constate.ErrorState(constate.StateInitial, fmt.Errorf("failed to translate mongos topology create response: %w", err))
 	}
-	topologyCopy.Status.Vpreview.GroupId = &params.GroupId
-
 	if err := constate.
 		NewPatcher(topologyCopy).
-		UpdateStateTracker(deps...).
+		UpdateStateTracker().
 		UpdateStatus().
 		Patch(ctx, h.kubeClient); err != nil {
 		return constate.ErrorState(constate.StateInitial, fmt.Errorf("failed to patch mongos topology status: %w", err))
@@ -150,13 +108,8 @@ func (h *Handlervpreview) HandleImportRequested(ctx context.Context, mongostopol
 	if !ok || externalName == "" {
 		return constate.ErrorState(constate.StateImportRequested, fmt.Errorf("missing mongodb.com/external-name annotation"))
 	}
-
-	if err := h.validateImmutableFields(mongostopology); err != nil {
-		return constate.ErrorState(constate.StateImportRequested, err)
-	}
-	spec := mongostopology.Spec.Vpreview
-	if spec == nil || spec.Entry == nil || spec.Entry.ClusterName == nil || *spec.Entry.ClusterName != externalName {
-		return constate.ErrorState(constate.StateImportRequested, reconcile.TerminalError(fmt.Errorf("mongodb.com/external-name must match spec.vpreview.entry.clusterName")))
+	if externalName != mongostopology.Spec.Vpreview.ClusterName {
+		return constate.ErrorState(constate.StateImportRequested, reconcile.TerminalError(fmt.Errorf("mongodb.com/external-name must match spec.vpreview.clusterName")))
 	}
 	if _, err := h.patchStatus(ctx, mongostopology); err != nil {
 		return constate.ErrorState(constate.StateImportRequested, err)
@@ -204,31 +157,12 @@ func (h *Handlervpreview) HandleDeletionRequested(ctx context.Context, mongostop
 
 // HandleDeleting handles the deleting state for version vpreview
 func (h *Handlervpreview) HandleDeleting(ctx context.Context, mongostopology *akov2generated.MongosTopology) (constate.Result, error) {
-	if customresource.IsResourcePolicyKeepOrDefault(mongostopology, h.deletionProtection) {
-		return constate.NextState(constate.StateDeleted, "Mongos Topology released.")
-	}
-	status := mongostopology.Status.Vpreview
-	if status == nil || status.ClusterName == nil || *status.ClusterName == "" {
-		return constate.ErrorState(constate.StateDeleting, fmt.Errorf("cannot delete mongos topology without a recorded clusterName"))
-	}
-	if err := h.validateImmutableFields(mongostopology); err != nil {
-		return constate.ErrorState(constate.StateDeleting, err)
-	}
-
-	deps, err := h.getDependencies(ctx, mongostopology)
-	if err != nil {
-		return constate.ErrorState(constate.StateDeleting, fmt.Errorf("failed to get dependencies: %w", err))
-	}
-
 	params := &vpreviewsdk.DeleteGroupMongosTopologyApiParams{}
-	if err := h.translator.ToAPI(params, mongostopology, deps...); err != nil {
+	if err := h.translator.ToAPI(params, mongostopology); err != nil {
 		return constate.ErrorState(constate.StateDeleting, fmt.Errorf("failed to translate mongos topology api params: %w", err))
 	}
-	if err := verifyRecordedProject(mongostopology, params.GroupId); err != nil {
-		return constate.ErrorState(constate.StateDeleting, err)
-	}
 
-	_, err = h.atlasClient.ClustersAPI.DeleteGroupMongosTopologyWithParams(ctx, params).Execute()
+	_, err := h.atlasClient.ClustersAPI.DeleteGroupMongosTopologyWithParams(ctx, params).Execute()
 	switch {
 	case vpreviewsdk.IsErrorCode(err, "MONGOS_TOPOLOGY_NOT_DEDICATED") || vpreviewsdk.IsErrorCode(err, "NOT_FOUND") || vpreviewsdk.IsErrorCode(err, "CLUSTER_NOT_FOUND"):
 		// Already colocated, or the cluster and any staged topology are gone: nothing left to remove.
@@ -263,9 +197,6 @@ func (h *Handlervpreview) SetupWithManager(mgr controllerruntime.Manager, rec re
 // not be recorded as reconciled, or the idle state would skip sending it after the
 // transition settles.
 func (h *Handlervpreview) handleUpserting(ctx context.Context, mongostopology *akov2generated.MongosTopology, currentState, finalState constate.ResourceState) (constate.Result, error) {
-	if err := h.validateImmutableFields(mongostopology); err != nil {
-		return constate.ErrorState(currentState, err)
-	}
 	atlasTopology, err := h.fetchStatus(ctx, mongostopology)
 	if err != nil {
 		return constate.ErrorState(currentState, err)
@@ -278,26 +209,7 @@ func (h *Handlervpreview) handleUpserting(ctx context.Context, mongostopology *a
 
 // handleIdle reconciles drift between the spec and the observed status for the settled states.
 func (h *Handlervpreview) handleIdle(ctx context.Context, mongostopology *akov2generated.MongosTopology, currentState, finalState constate.ResourceState) (constate.Result, error) {
-	if err := h.validateImmutableFields(mongostopology); err != nil {
-		return constate.ErrorState(currentState, err)
-	}
-	deps, err := h.getDependencies(ctx, mongostopology)
-	if err != nil {
-		return constate.ErrorState(currentState, fmt.Errorf("failed to get dependencies: %w", err))
-	}
-
-	body := &vpreviewsdk.MongosTopologyUpdateRequest{}
-	params := &vpreviewsdk.UpdateGroupMongosTopologyApiParams{
-		MongosTopologyUpdateRequest: body,
-	}
-
-	if err := h.translator.ToAPI(params, mongostopology, deps...); err != nil {
-		return constate.ErrorState(currentState, fmt.Errorf("failed to translate update mongos topology parameters: %w", err))
-	}
-	if err := verifyRecordedProject(mongostopology, params.GroupId); err != nil {
-		return constate.ErrorState(currentState, err)
-	}
-	update, err := constate.ShouldUpdate(mongostopology, deps...)
+	update, err := constate.ShouldUpdate(mongostopology)
 	if err != nil {
 		return constate.ErrorState(currentState, reconcile.TerminalError(err))
 	}
@@ -305,7 +217,14 @@ func (h *Handlervpreview) handleIdle(ctx context.Context, mongostopology *akov2g
 		return constate.NextState(currentState, "Mongos topology up to date. No update required.")
 	}
 
-	if err := h.translator.ToAPI(body, mongostopology, deps...); err != nil {
+	body := &vpreviewsdk.MongosTopologyUpdateRequest{}
+	params := &vpreviewsdk.UpdateGroupMongosTopologyApiParams{
+		MongosTopologyUpdateRequest: body,
+	}
+	if err := h.translator.ToAPI(params, mongostopology); err != nil {
+		return constate.ErrorState(currentState, fmt.Errorf("failed to translate update mongos topology parameters: %w", err))
+	}
+	if err := h.translator.ToAPI(body, mongostopology); err != nil {
 		return constate.ErrorState(currentState, fmt.Errorf("failed to translate update mongos topology request: %w", err))
 	}
 
@@ -318,11 +237,10 @@ func (h *Handlervpreview) handleIdle(ctx context.Context, mongostopology *akov2g
 	if _, err := h.translator.FromAPI(topologyCopy, atlasTopology); err != nil {
 		return constate.ErrorState(currentState, fmt.Errorf("failed to translate update mongos topology response: %w", err))
 	}
-	topologyCopy.Status.Vpreview.GroupId = &params.GroupId
 
 	if err := constate.
 		NewPatcher(topologyCopy).
-		UpdateStateTracker(deps...).
+		UpdateStateTracker().
 		UpdateStatus().
 		Patch(ctx, h.kubeClient); err != nil {
 		return constate.ErrorState(currentState, fmt.Errorf("failed to patch mongos topology: %w", err))
@@ -336,16 +254,9 @@ func (h *Handlervpreview) handleIdle(ctx context.Context, mongostopology *akov2g
 // (import): during pending Atlas operations the tracker must stay behind the generation
 // so the idle state still sends the pending spec.
 func (h *Handlervpreview) patchStatus(ctx context.Context, mongostopology *akov2generated.MongosTopology) (*vpreviewsdk.MongosTopologyResponse, error) {
-	deps, err := h.getDependencies(ctx, mongostopology)
-	if err != nil {
-		return nil, err
-	}
 	params := &vpreviewsdk.GetGroupMongosTopologyApiParams{}
-	if err := h.translator.ToAPI(params, mongostopology, deps...); err != nil {
+	if err := h.translator.ToAPI(params, mongostopology); err != nil {
 		return nil, fmt.Errorf("failed to translate get mongos topology parameters: %w", err)
-	}
-	if err := verifyRecordedProject(mongostopology, params.GroupId); err != nil {
-		return nil, err
 	}
 
 	atlasTopology, _, err := h.atlasClient.ClustersAPI.GetGroupMongosTopologyWithParams(ctx, params).Execute()
@@ -354,14 +265,13 @@ func (h *Handlervpreview) patchStatus(ctx context.Context, mongostopology *akov2
 	}
 
 	topologyCopy := mongostopology.DeepCopy()
-	if _, err := h.translator.FromAPI(topologyCopy, atlasTopology, deps...); err != nil {
+	if _, err := h.translator.FromAPI(topologyCopy, atlasTopology); err != nil {
 		return nil, fmt.Errorf("failed to translate get mongos topology response: %w", err)
 	}
-	topologyCopy.Status.Vpreview.GroupId = &params.GroupId
 
 	if err := constate.
 		NewPatcher(topologyCopy).
-		UpdateStateTracker(deps...).
+		UpdateStateTracker().
 		UpdateStatus().
 		Patch(ctx, h.kubeClient); err != nil {
 		return nil, fmt.Errorf("failed to patch mongos topology: %w", err)
@@ -372,20 +282,10 @@ func (h *Handlervpreview) patchStatus(ctx context.Context, mongostopology *akov2
 
 // fetchStatus reads the current Atlas state into the status without advancing the state
 // tracker, so a spec generation that has not been sent to Atlas yet stays pending.
-func (h *Handlervpreview) fetchStatus(ctx context.Context, mongostopology *akov2generated.MongosTopology, deps ...client.Object) (*vpreviewsdk.MongosTopologyResponse, error) {
-	if len(deps) == 0 {
-		var err error
-		deps, err = h.getDependencies(ctx, mongostopology)
-		if err != nil {
-			return nil, err
-		}
-	}
+func (h *Handlervpreview) fetchStatus(ctx context.Context, mongostopology *akov2generated.MongosTopology) (*vpreviewsdk.MongosTopologyResponse, error) {
 	params := &vpreviewsdk.GetGroupMongosTopologyApiParams{}
-	if err := h.translator.ToAPI(params, mongostopology, deps...); err != nil {
+	if err := h.translator.ToAPI(params, mongostopology); err != nil {
 		return nil, fmt.Errorf("failed to translate get mongos topology parameters: %w", err)
-	}
-	if err := verifyRecordedProject(mongostopology, params.GroupId); err != nil {
-		return nil, err
 	}
 
 	atlasTopology, _, err := h.atlasClient.ClustersAPI.GetGroupMongosTopologyWithParams(ctx, params).Execute()
@@ -394,7 +294,7 @@ func (h *Handlervpreview) fetchStatus(ctx context.Context, mongostopology *akov2
 	}
 
 	topologyCopy := mongostopology.DeepCopy()
-	if _, err := h.translator.FromAPI(topologyCopy, atlasTopology, deps...); err != nil {
+	if _, err := h.translator.FromAPI(topologyCopy, atlasTopology); err != nil {
 		return nil, fmt.Errorf("failed to translate get mongos topology response: %w", err)
 	}
 

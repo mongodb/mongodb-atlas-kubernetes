@@ -97,19 +97,5 @@ func (h *Handlerv20250312) getDependents(ctx context.Context, group *akov2genera
 			Namespace: item.Namespace})
 	}
 
-	mongostopologyList := &akov2generated.MongosTopologyList{}
-	err = h.kubeClient.List(ctx, mongostopologyList, &client.ListOptions{FieldSelector: fields.OneTermEqualSelector(indexers.MongosTopologyByGroupIndex, types.NamespacedName{
-		Name:      group.Name,
-		Namespace: group.Namespace,
-	}.String())})
-	if err != nil {
-		return nil, fmt.Errorf("failed to list MongosTopology objects: %w", err)
-	}
-	for _, item := range mongostopologyList.Items {
-		dependents = append(dependents, reconcile.Request{
-			Name:      item.Name,
-			Namespace: item.Namespace})
-	}
-
 	return dependents, nil
 }

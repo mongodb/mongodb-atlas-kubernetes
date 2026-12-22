@@ -38,6 +38,10 @@ type MongosTopologySpec struct {
 }
 
 type Vpreview struct {
+	// ClusterName Human-readable label that identifies the sharded cluster this
+	// topology belongs to.
+	ClusterName string `json:"clusterName"`
+
 	// Entry The entry fields of the mongostopology resource spec. These fields can be
 	// set for creating and updating mongostopologies.
 	Entry *VpreviewEntry `json:"entry,omitempty"`
@@ -47,24 +51,13 @@ type Vpreview struct {
 
 	   **NOTE**: Groups and projects are synonymous terms. Your group id is the same as your project id. For existing groups, your group/project id remains the same. The resource and corresponding endpoints use the term groups.
 	*/
-	GroupId *string `json:"groupId,omitempty"`
-
-	/*
-	   GroupRef A reference to a "Group" resource.
-	   The value of "$.status.v20250312.id" will be used to set "groupId".
-	   Mutually exclusive with the "groupId" property.
-	*/
-	GroupRef *k8s.LocalReference `json:"groupRef,omitempty"`
+	GroupId string `json:"groupId"`
 }
 
 type VpreviewEntry struct {
 	// AutoScaling Autoscaling configuration for the dedicated mongos tier. Default
 	// enabled.
 	AutoScaling *AutoScaling `json:"autoScaling,omitempty"`
-
-	// ClusterName Human-readable label that identifies the sharded cluster this
-	// topology belongs to.
-	ClusterName *string `json:"clusterName,omitempty"`
 
 	// InstanceSize Instance size of the dedicated mongos hosts (for example, `M30`).
 	InstanceSize *string `json:"instanceSize,omitempty"`
@@ -126,16 +119,12 @@ type MongosTopologyStatus struct {
 	// state.
 	Conditions *[]metav1.Condition `json:"conditions,omitempty"`
 
-	// Vpreview The last observed Atlas state of the mongostopology resource for
+	// Vpreview The last observed resource state of the mongostopology resource for
 	// version vpreview.
 	Vpreview *MongosTopologyStatusVpreview `json:"vpreview,omitempty"`
 }
 
 type MongosTopologyStatusVpreview struct {
-	// ClusterName Human-readable label that identifies the sharded cluster this
-	// topology belongs to.
-	ClusterName *string `json:"clusterName,omitempty"`
-
 	// EffectiveAutoScaling Autoscaling configuration in effect for the dedicated
 	// mongos tier. Resolves the defaults omitted from `autoScaling`.
 	EffectiveAutoScaling *AutoScaling `json:"effectiveAutoScaling,omitempty"`
@@ -147,10 +136,6 @@ type MongosTopologyStatusVpreview struct {
 	// EffectiveRegionPlacements Per-region placement of the dedicated mongos hosts in
 	// effect. Resolves the defaults omitted from `regionPlacements`.
 	EffectiveRegionPlacements *[]RegionPlacements `json:"effectiveRegionPlacements,omitempty"`
-
-	// GroupId Atlas project ID recorded by the operator when it starts managing this
-	// topology.
-	GroupId *string `json:"groupId,omitempty"`
 
 	// Status Lifecycle status of the dedicated mongos topology resource. Possible
 	// values are `PENDING_CLUSTER_CREATION`, `CREATING`, `UPDATING`, and `ACTIVE`.

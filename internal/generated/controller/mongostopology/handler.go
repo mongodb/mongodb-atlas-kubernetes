@@ -18,20 +18,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
 	constate "github.com/crd2go/constate"
+	akov2generated "github.com/mongodb/mongodb-atlas-kubernetes/v2/generated/v1"
+	atlas "github.com/mongodb/mongodb-atlas-kubernetes/v2/internal/controller/atlas"
+	reconciler "github.com/mongodb/mongodb-atlas-kubernetes/v2/internal/controller/reconciler"
 	controllerruntime "sigs.k8s.io/controller-runtime"
 	builder "sigs.k8s.io/controller-runtime/pkg/builder"
 	client "sigs.k8s.io/controller-runtime/pkg/client"
 	controller "sigs.k8s.io/controller-runtime/pkg/controller"
-	handler "sigs.k8s.io/controller-runtime/pkg/handler"
-	predicate "sigs.k8s.io/controller-runtime/pkg/predicate"
 	reconcile "sigs.k8s.io/controller-runtime/pkg/reconcile"
-
-	akov2generated "github.com/mongodb/mongodb-atlas-kubernetes/v2/generated/v1"
-	atlas "github.com/mongodb/mongodb-atlas-kubernetes/v2/internal/controller/atlas"
-	reconciler "github.com/mongodb/mongodb-atlas-kubernetes/v2/internal/controller/reconciler"
-	indexers "github.com/mongodb/mongodb-atlas-kubernetes/v2/internal/generated/indexers"
 )
 
 // getHandlerForResource selects the appropriate version-specific handler based on which resource spec version is set
@@ -150,7 +145,7 @@ func (h *Handler) For() (client.Object, builder.Predicates) {
 }
 func (h *Handler) SetupWithManager(mgr controllerruntime.Manager, rec reconcile.Reconciler, defaultOptions controller.Options) error {
 	h.Client = mgr.GetClient()
-	return controllerruntime.NewControllerManagedBy(mgr).Named("MongosTopology").For(h.For()).Watches(&akov2generated.Group{}, handler.EnqueueRequestsFromMapFunc(indexers.NewMongosTopologyByGroupMapFunc(h.Client)), builder.WithPredicates(predicate.ResourceVersionChangedPredicate{})).WithOptions(defaultOptions).Complete(rec)
+	return controllerruntime.NewControllerManagedBy(mgr).Named("MongosTopology").For(h.For()).WithOptions(defaultOptions).Complete(rec)
 }
 
 // getSDKClientSet creates an Atlas SDK client set using credentials from the resource's connection secret

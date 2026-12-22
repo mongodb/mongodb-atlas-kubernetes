@@ -73,8 +73,7 @@ func TestHandlerv20250312_HandleDeletionRequested(t *testing.T) {
 					WithIndex(&akov2generated.Cluster{}, indexer.ClusterByGroupIndex, indexer.NewClusterByGroupIndexer(logger).Keys).
 					WithIndex(&akov2generated.DatabaseUser{}, indexer.DatabaseUserByGroupIndex, indexer.NewDatabaseUserByGroupIndexer(logger).Keys).
 					WithIndex(&akov2generated.FlexCluster{}, indexer.FlexClusterByGroupIndex, indexer.NewFlexClusterByGroupIndexer(logger).Keys).
-					WithIndex(&akov2generated.IPAccessListEntry{}, indexer.IPAccessListEntryByGroupIndex, indexer.NewIPAccessListEntryByGroupIndexer(logger).Keys).
-					WithIndex(&akov2generated.MongosTopology{}, indexer.MongosTopologyByGroupIndex, indexer.NewMongosTopologyByGroupIndexer(logger).Keys)
+					WithIndex(&akov2generated.IPAccessListEntry{}, indexer.IPAccessListEntryByGroupIndex, indexer.NewIPAccessListEntryByGroupIndexer(logger).Keys)
 			}
 			objs := []client.Object{}
 			if test.dependentCluster != nil {

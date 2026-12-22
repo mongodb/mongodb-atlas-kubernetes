@@ -52,6 +52,25 @@ spec:
         - atlas_sdk_version
         - print_conditions
 
+    # MongosTopology uses the Atlas project ID directly (no Group resource reference), so
+    # the group plugins are omitted and CEL rules come from the mapping extensions.
+    - name: atlasDirectProject
+      plugins:
+        - base
+        - major_version
+        - parameters
+        - connection_secret
+        - entry
+        - status
+        - extensions
+        - sensitive_properties
+        - skipped_properties
+        - read_only_properties
+        - read_write_properties
+        - mutual_exclusive_major_versions
+        - atlas_sdk_version
+        - print_conditions
+
   openapi:
     - name: v20250312
       package: go.mongodb.org/atlas-sdk/v20250312029/admin
@@ -233,6 +252,7 @@ spec:
         version: v1
         kind: MongosTopology
         group: atlas.generated.mongodb.com
+      pluginSet: atlasDirectProject
       categories:
         - atlas
       shortNames:
@@ -243,14 +263,18 @@ spec:
             name: vpreview
           parameters:
             path:
-              name: '/api/atlas/v2/groups/{groupId}/mongosTopologies'
-              verb: post
-            references:
-              - *groupRef
+              name: '/api/atlas/v2/groups/{groupId}/mongosTopologies/{clusterName}'
+              verb: patch
+            extensions:
+              - property: clusterName
+                x-kubernetes-validations:
+                  - rule: size(self) > 0
+                    message: clusterName cannot be empty
           entry:
             schema: 'MongosTopologyCreateRequest'
             filters:
               skipProperties:
+                - $.clusterName
                 - $.effectiveAutoScaling
                 - $.effectiveInstanceSize
                 - $.effectiveRegionPlacements
@@ -260,6 +284,7 @@ spec:
             filters:
               skipProperties:
                 - $.autoScaling
+                - $.clusterName
                 - $.instanceSize
                 - $.regionPlacements
 
