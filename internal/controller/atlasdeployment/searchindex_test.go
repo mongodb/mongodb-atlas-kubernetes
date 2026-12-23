@@ -144,6 +144,58 @@ func Test_searchIndexReconcileRequest(t *testing.T) {
 		assert.True(t, reconciler.ctx.HasReason(status.SearchIndexStatusError))
 	})
 
+	t.Run("lookup_error_preserves_status_and_returns_without_panicking", func(t *testing.T) {
+		lookupErr := errors.New("search index lookup failed")
+		deployment := &akov2.AtlasDeployment{
+			Spec: akov2.AtlasDeploymentSpec{
+				DeploymentSpec: &akov2.AdvancedDeploymentSpec{Name: "testDeploymentName"},
+			},
+			Status: status.AtlasDeploymentStatus{SearchIndexes: []status.DeploymentSearchIndexStatus{{
+				Name: "saved-index",
+				ID:   "saved-id",
+			}}},
+		}
+		var lookupCalled bool
+		fakeAtlasSearch := &fake.FakeAtlasSearch{
+			CreateIndexFunc: func(context.Context, string, string, *searchindex.SearchIndex) (*searchindex.SearchIndex, error) {
+				assert.Fail(t, "CreateIndex must not be called")
+				return nil, nil
+			},
+			UpdateIndexFunc: func(context.Context, string, string, *searchindex.SearchIndex) (*searchindex.SearchIndex, error) {
+				assert.Fail(t, "UpdateIndex must not be called")
+				return nil, nil
+			},
+			DeleteIndexFunc: func(context.Context, string, string, string) error {
+				assert.Fail(t, "DeleteIndex must not be called")
+				return nil
+			},
+			GetIndexFunc: func(_ context.Context, _, deploymentName, indexName, indexID string) (*searchindex.SearchIndex, error) {
+				lookupCalled = true
+				assert.Equal(t, "testDeploymentName", deploymentName)
+				assert.Equal(t, "saved-index", indexName)
+				assert.Equal(t, "saved-id", indexID)
+				return nil, lookupErr
+			},
+		}
+		reconciler := &searchIndexReconcileRequest{
+			ctx:           &workflow.Context{Log: zap.S(), Context: context.Background()},
+			deployment:    deployment,
+			searchService: fakeAtlasSearch,
+		}
+
+		result := reconciler.Handle(nil, &deployment.Status.SearchIndexes[0])
+		assert.True(t, lookupCalled)
+		assert.False(t, result.IsOk())
+		assert.ErrorIs(t, result.GetError(), lookupErr)
+
+		deployment.UpdateStatus(reconciler.ctx.Conditions(), reconciler.ctx.StatusOptions()...)
+		assert.Len(t, deployment.Status.SearchIndexes, 1)
+		indexStatus := deployment.Status.SearchIndexes[0]
+		assert.Equal(t, status.IndexStatus(status.SearchIndexStatusError), indexStatus.Status)
+		assert.Contains(t, indexStatus.Message, lookupErr.Error())
+		assert.Equal(t, "saved-id", indexStatus.ID)
+	})
+
 	t.Run("create: must return an error if API call returns an empty index in response", func(t *testing.T) {
 		sch := runtime.NewScheme()
 		assert.Nil(t, akov2.AddToScheme(sch))
