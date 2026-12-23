@@ -203,7 +203,7 @@ func (s *searchNodeController) create() workflow.DeprecatedResult {
 // - updating: after search nodes have been updated in Atlas.
 // - idle: if no changes are necessary.
 // - terminated: when an error occurred.
-func (s *searchNodeController) update(atlasNodes *admin.ApiSearchDeploymentResponse) workflow.DeprecatedResult {
+func (s *searchNodeController) update(atlasNodes *admin.ApiSearchDeployment20261209Response) workflow.DeprecatedResult {
 	s.ctx.Log.Debugf("updating search nodes %v", s.deployment.Spec.DeploymentSpec.SearchNodes)
 	currentAkoNodesAsAtlas := s.deployment.Spec.DeploymentSpec.SearchNodesToAtlas()
 	// We can deepequal without normalization here because there is only ever 1 spec in the array
@@ -303,7 +303,7 @@ func searchDeploymentSpecsEqual(req []admin.ApiSearchDeploymentRequestSpec, resp
 	return true
 }
 
-func (s *searchNodeController) getAtlasSearchDeployment() (*admin.ApiSearchDeploymentResponse, bool, error) {
+func (s *searchNodeController) getAtlasSearchDeployment() (*admin.ApiSearchDeployment20261209Response, bool, error) {
 	atlasNodes, _, err := s.ctx.SdkClientSet.SdkClient20250312.AtlasSearchAPI.GetClusterSearchDeployment(s.ctx.Context, s.projectID, s.deployment.GetDeploymentName()).Execute()
 	if err != nil {
 		apiError, ok := admin.AsError(err)

@@ -496,7 +496,7 @@ func TestRegularClusterReconciliation(t *testing.T) {
 				Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 			searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 				Return(
-					&admin.ApiSearchDeploymentResponse{
+					&admin.ApiSearchDeployment20261209Response{
 						GroupId:   new(project.ID()),
 						StateName: new("IDLE"),
 						Specs: &[]admin.ApiSearchDeploymentSpec{
