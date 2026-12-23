@@ -20,7 +20,7 @@ import (
 
 	constate "github.com/crd2go/constate"
 	crapi "github.com/crd2go/crapi"
-	integrationssdk "go.mongodb.org/atlas-sdk/v20250312029/admin"
+	integrationssdk "go.mongodb.org/atlas-sdk/v20261209001/admin"
 	controllerruntime "sigs.k8s.io/controller-runtime"
 	builder "sigs.k8s.io/controller-runtime/pkg/builder"
 	client "sigs.k8s.io/controller-runtime/pkg/client"

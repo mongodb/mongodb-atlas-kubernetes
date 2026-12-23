@@ -22,8 +22,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
-	"go.mongodb.org/atlas-sdk/v20250312029/admin"
-	"go.mongodb.org/atlas-sdk/v20250312029/mockadmin"
+	"go.mongodb.org/atlas-sdk/v20261209001/admin"
+	"go.mongodb.org/atlas-sdk/v20261209001/mockadmin"
 	"go.uber.org/zap/zaptest"
 
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api"
@@ -73,7 +73,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{
+				&admin.ApiSearchDeployment20261209Response{
 					GroupId:   new(projectID),
 					StateName: new("IDLE"),
 					Specs: &[]admin.ApiSearchDeploymentSpec{
@@ -91,7 +91,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.UpdateClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().UpdateClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{
+				&admin.ApiSearchDeployment20261209Response{
 					GroupId:   new(projectID),
 					StateName: new("IDLE"),
 					Specs: &[]admin.ApiSearchDeploymentSpec{
@@ -129,7 +129,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{
+				&admin.ApiSearchDeployment20261209Response{
 					GroupId:   new(projectID),
 					StateName: new("UPDATING"),
 					Specs: &[]admin.ApiSearchDeploymentSpec{
@@ -167,7 +167,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{
+				&admin.ApiSearchDeployment20261209Response{
 					GroupId:   new(projectID),
 					StateName: new("IDLE"),
 					Specs: &[]admin.ApiSearchDeploymentSpec{
@@ -216,7 +216,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{},
+				&admin.ApiSearchDeployment20261209Response{},
 				&http.Response{
 					Status:     http.StatusText(http.StatusBadRequest),
 					StatusCode: http.StatusBadRequest,
@@ -227,7 +227,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.CreateClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().CreateClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{
+				&admin.ApiSearchDeployment20261209Response{
 					GroupId:   new(projectID),
 					StateName: new("IDLE"),
 					Specs: &[]admin.ApiSearchDeploymentSpec{
@@ -267,7 +267,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{},
+				&admin.ApiSearchDeployment20261209Response{},
 				&http.Response{
 					Status:     http.StatusText(http.StatusBadRequest),
 					StatusCode: http.StatusBadRequest,
@@ -278,7 +278,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.CreateClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().CreateClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{},
+				&admin.ApiSearchDeployment20261209Response{},
 				&http.Response{},
 				errors.New("create test error"),
 			)
@@ -307,7 +307,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{
+				&admin.ApiSearchDeployment20261209Response{
 					GroupId:   new(projectID),
 					StateName: new("IDLE"),
 					Specs: &[]admin.ApiSearchDeploymentSpec{
@@ -352,7 +352,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{
+				&admin.ApiSearchDeployment20261209Response{
 					GroupId:   new(projectID),
 					StateName: new("IDLE"),
 					Specs: &[]admin.ApiSearchDeploymentSpec{
@@ -399,7 +399,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{},
+				&admin.ApiSearchDeployment20261209Response{},
 				&http.Response{
 					Status:     http.StatusText(http.StatusBadRequest),
 					StatusCode: http.StatusBadRequest,
@@ -431,7 +431,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{
+				&admin.ApiSearchDeployment20261209Response{
 					GroupId:   new(projectID),
 					StateName: new("UPDATING"),
 					Specs: &[]admin.ApiSearchDeploymentSpec{
@@ -470,7 +470,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{
+				&admin.ApiSearchDeployment20261209Response{
 					GroupId:   new(projectID),
 					StateName: new("IDLE"),
 					Specs: &[]admin.ApiSearchDeploymentSpec{
@@ -509,7 +509,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{
+				&admin.ApiSearchDeployment20261209Response{
 					GroupId:   new(projectID),
 					StateName: new("UPDATING"),
 					Specs: &[]admin.ApiSearchDeploymentSpec{
@@ -550,7 +550,7 @@ func TestHandleSearchNodes(t *testing.T) {
 			Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 		searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 			Return(
-				&admin.ApiSearchDeploymentResponse{},
+				&admin.ApiSearchDeployment20261209Response{},
 				&http.Response{
 					Status:     http.StatusText(http.StatusBadRequest),
 					StatusCode: http.StatusBadRequest,

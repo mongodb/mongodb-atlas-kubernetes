@@ -26,8 +26,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	"go.mongodb.org/atlas-sdk/v20250312029/admin"
-	"go.mongodb.org/atlas-sdk/v20250312029/mockadmin"
+	"go.mongodb.org/atlas-sdk/v20261209001/admin"
+	"go.mongodb.org/atlas-sdk/v20261209001/mockadmin"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest"
 	"go.uber.org/zap/zaptest/observer"
@@ -496,7 +496,7 @@ func TestRegularClusterReconciliation(t *testing.T) {
 				Return(admin.GetClusterSearchDeploymentApiRequest{ApiService: searchAPI})
 			searchAPI.EXPECT().GetClusterSearchDeploymentExecute(mock.Anything).
 				Return(
-					&admin.ApiSearchDeploymentResponse{
+					&admin.ApiSearchDeployment20261209Response{
 						GroupId:   new(project.ID()),
 						StateName: new("IDLE"),
 						Specs: &[]admin.ApiSearchDeploymentSpec{
