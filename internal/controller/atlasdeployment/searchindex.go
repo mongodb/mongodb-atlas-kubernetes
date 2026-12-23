@@ -52,7 +52,7 @@ func (sr *searchIndexReconcileRequest) Handle(spec *akov2.SearchIndex, previous 
 			sr.ctx.Context, sr.projectID, sr.deployment.GetDeploymentName(), previous.Name, previous.ID)
 		if err != nil {
 			if !errors.Is(err, searchindex.ErrNotFound) {
-				return sr.terminate(stateInAtlas, err)
+				return sr.terminate(previous.Name, err)
 			}
 			stateInAtlas = nil // Not Found = not in Atlas
 		}
@@ -70,14 +70,14 @@ func (sr *searchIndexReconcileRequest) Handle(spec *akov2.SearchIndex, previous 
 		case IndexTypeSearch:
 			if spec.Search == nil {
 				err := fmt.Errorf("index '%s' has type '%s' but the spec is missing", spec.Name, IndexTypeSearch)
-				return sr.terminate(internalState, err)
+				return sr.terminate(internalState.Name, err)
 			}
 
 			var idxConfig akov2.AtlasSearchIndexConfig
 			err := sr.k8sClient.Get(sr.ctx.Context, *spec.Search.SearchConfigurationRef.GetObject(sr.deployment.Namespace), &idxConfig)
 			if err != nil {
 				err := fmt.Errorf("can not get search index configuration for index '%s'. E: %w", spec.Name, err)
-				return sr.terminate(internalState, err)
+				return sr.terminate(internalState.Name, err)
 			}
 			stateInAKO = searchindex.NewSearchIndex(spec, &idxConfig.Spec)
 		case IndexTypeVector:
@@ -86,7 +86,7 @@ func (sr *searchIndexReconcileRequest) Handle(spec *akov2.SearchIndex, previous 
 		default:
 			err := fmt.Errorf("index %q has unknown type %q. Can be either %s or %s",
 				spec.Name, spec.Type, IndexTypeSearch, IndexTypeVector)
-			return sr.terminate(internalState, err)
+			return sr.terminate(internalState.Name, err)
 		}
 	}
 
@@ -135,13 +135,13 @@ func (sr *searchIndexReconcileRequest) idle(index *searchindex.SearchIndex) work
 }
 
 // Never set the ID (status.WithID()) on terminate. It may be empty and the AKO will lose track on this index
-func (sr *searchIndexReconcileRequest) terminate(index *searchindex.SearchIndex, err error) workflow.DeprecatedResult {
-	msg := fmt.Errorf("error with processing index %s. err: %w", index.Name, err)
+func (sr *searchIndexReconcileRequest) terminate(indexName string, err error) workflow.DeprecatedResult {
+	msg := fmt.Errorf("error with processing index %s. err: %w", indexName, err)
 	sr.ctx.Log.Debug(msg)
 	sr.ctx.EnsureStatusOption(status.AtlasDeploymentSetSearchIndexStatus(status.NewDeploymentSearchIndexStatus(
 		status.SearchIndexStatusError,
 		status.WithMsg(msg.Error()),
-		status.WithName(index.Name),
+		status.WithName(indexName),
 	)))
 	terminate := workflow.Terminate(status.SearchIndexStatusError, msg)
 	sr.ctx.SetConditionFromResult(api.SearchIndexesReadyType, terminate)
@@ -153,7 +153,7 @@ func (sr *searchIndexReconcileRequest) create(index *searchindex.SearchIndex) wo
 	defer sr.ctx.Log.Debugf("[creation finished] for index %s", index.Name)
 	akoIdx, err := sr.searchService.CreateIndex(sr.ctx.Context, sr.projectID, sr.deployment.GetDeploymentName(), index)
 	if err != nil {
-		return sr.terminate(index, err)
+		return sr.terminate(index.Name, err)
 	}
 	return sr.progress(akoIdx)
 }
@@ -180,7 +180,7 @@ func (sr *searchIndexReconcileRequest) delete(index *searchindex.SearchIndex) wo
 
 	if err := sr.searchService.DeleteIndex(
 		sr.ctx.Context, sr.projectID, sr.deployment.GetDeploymentName(), index.GetID()); err != nil {
-		return sr.terminate(index, err)
+		return sr.terminate(index.Name, err)
 	}
 
 	return sr.deleted(index.Name)
@@ -198,7 +198,7 @@ func (sr *searchIndexReconcileRequest) compare(akoIdx, atlasIdx *searchindex.Sea
 
 	isEqual, err := akoIdx.EqualTo(atlasIdx)
 	if err != nil {
-		sr.terminate(atlasIdx, err)
+		sr.terminate(atlasIdx.Name, err)
 	}
 	if isEqual {
 		sr.ctx.Log.Debugf("index %s is already up to date", akoIdx.Name)
@@ -211,7 +211,7 @@ func (sr *searchIndexReconcileRequest) update(akoIdx, atlasIdx *searchindex.Sear
 	sr.ctx.Log.Debugf("updating index %s...", akoIdx.Name)
 	convertedIdx, err := sr.searchService.UpdateIndex(sr.ctx.Context, sr.projectID, sr.deployment.GetDeploymentName(), akoIdx)
 	if err != nil {
-		return sr.terminate(atlasIdx, err)
+		return sr.terminate(atlasIdx.Name, err)
 	}
 	return sr.progress(convertedIdx)
 }
