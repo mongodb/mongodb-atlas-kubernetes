@@ -18,24 +18,12 @@ DOCKER_SBOM_PLUGIN_VERSION=0.6.1
 # - use environment variables to overwrite this value (e.g export VERSION=0.0.2)
 CLBOT_ROOT ?= $(shell git rev-parse --show-toplevel)
 export CLBOT_ROOT
-# Version lookups happen while parsing the Makefile, so bootstrap clbot before
-# running them. The guarded nested make avoids recursing through these lookups.
-ifeq ($(CLBOT_BOOTSTRAP),)
-# Bootstrap clbot, then fail loudly if any lookup yields nothing: a silent empty
-# value would otherwise produce a broken VERSION and mask the underlying error.
-CLBOT_BOOTSTRAP_RESULT := $(shell $(MAKE) -C "$(CLBOT_ROOT)" --no-print-directory CLBOT_BOOTSTRAP=1 clbot >/dev/null && echo ok)
-ifneq ($(CLBOT_BOOTSTRAP_RESULT),ok)
-$(error failed to build clbot; run 'make clbot' to see the build error)
-endif
-CURRENT_VERSION := $(shell "$(CLBOT_ROOT)/bin/clbot" latest)
-NEXT_VERSION := $(shell "$(CLBOT_ROOT)/bin/clbot" version)
-ifeq ($(CURRENT_VERSION),)
-$(error clbot latest returned no version; ensure a stable release tag exists and run 'make clbot latest')
-endif
-ifeq ($(NEXT_VERSION),)
-$(error clbot version returned no version; run 'make clbot version' to see the error)
-endif
-endif
+# Resolve versions only when needed, and cache each lookup for this make run.
+define clbot-version
+$(if $(filter undefined,$(origin __CLBOT_VERSION_$(1))),$(eval __CLBOT_VERSION_$(1) := $(shell $(MAKE) -C "$(CLBOT_ROOT)" --no-print-directory clbot >/dev/null && "$(CLBOT_ROOT)/bin/clbot" $(1)))$(if $(__CLBOT_VERSION_$(1)),$(__CLBOT_VERSION_$(1)),$(error clbot $(1) returned no version; ensure clbot is available and check its output)),$(__CLBOT_VERSION_$(1)))
+endef
+CURRENT_VERSION = $(call clbot-version,latest)
+NEXT_VERSION = $(call clbot-version,version)
 # Check if there are uncommitted changes
 GIT_DIRTY := $(shell git status --porcelain 2>/dev/null | grep -q . && echo "-dirty" || echo "")
 VERSION ?= $(CURRENT_VERSION)$(GIT_DIRTY)
@@ -64,7 +52,7 @@ changelog: clbot ## List changes since the latest release
 	"$(CLBOT_ROOT)/bin/clbot" list
 
 # LD_FLAGS
-LD_FLAGS := -X $(VERSION_PACKAGE).Version=$(VERSION)
+LD_FLAGS = -X $(VERSION_PACKAGE).Version=$(VERSION)
 LD_FLAGS += -X $(VERSION_PACKAGE).GitCommit=$(GITCOMMIT)
 LD_FLAGS += -X $(VERSION_PACKAGE).BuildTime=$(BUILDTIME)
 ifdef EXPERIMENTAL
@@ -117,7 +105,7 @@ TARGET_NAMESPACE ?= mongodb-atlas-operator-system-test
 
 # Image URL to use all building/pushing image targets
 ifndef IMG
-IMG := ${OPERATOR_REGISTRY}:${VERSION}
+IMG = ${OPERATOR_REGISTRY}:${VERSION}
 endif
 
 # Get the currently used golang install path (in GOPATH/bin, unless GOBIN is set)
@@ -221,11 +209,10 @@ SBOMS_DIR ?= template
 SHELLCHECK_OPTIONS ?= -e SC2086
 
 TEST_REGISTRY ?= localhost:5000
-DEFAULT_IMAGE_URL := $(TEST_REGISTRY)/mongodb-atlas-kubernetes-operator:$(NEXT_VERSION)-test
-export IMAGE_URL
+DEFAULT_IMAGE_URL = $(TEST_REGISTRY)/mongodb-atlas-kubernetes-operator:$(NEXT_VERSION)-test
 
 ifndef IMAGE_URL
-	IMAGE_URL := $(DEFAULT_IMAGE_URL)
+	IMAGE_URL = $(DEFAULT_IMAGE_URL)
 	BUILD_DEPENDENCY := test-docker-image
 else
     $(info --- IMAGE_URL is set externally: $(IMAGE_URL))
@@ -317,12 +304,13 @@ envtest-assets:
 
 .PHONY: e2e
 e2e: bundle helm-crds manifests run-kind install-crds $(BUILD_DEPENDENCY) ## Run e2e test. Command `make e2e label=cluster-ns` run cluster-ns test
-	AKO_E2E_TEST=1 $(GINKGO) $(shell pwd)/test/$@
+	IMAGE_URL=$(IMAGE_URL) AKO_E2E_TEST=1 $(GINKGO) $(shell pwd)/test/$@
 
 .PHONY: e2e2
 e2e2: bundle helm-crds run-kind manager install-credentials install-crds set-namespace ## Run e2e2 tests. Command `make e2e2 label=integrations-ctrl` run integrations-ctrl e2e2 test
 	NO_GORUN=1 \
 	AKO_E2E2_TEST=1 \
+	IMAGE_URL=$(IMAGE_URL) \
 	OPERATOR_NAMESPACE=$(OPERATOR_NAMESPACE) \
 	ginkgo --race --label-filter=$(label) -ldflags="$(LD_FLAGS)" --timeout 120m -vv test/e2e2/
 
