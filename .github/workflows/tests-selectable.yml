@@ -179,7 +179,7 @@ jobs:
         test: ${{ fromJSON(needs.detect-tests.outputs.e2e_matrix) }}
         k8s: ${{ fromJSON(needs.detect-tests.outputs.kind_matrix) }}
     runs-on: ubuntu-latest
-    name: "e2e: ${{ matrix.test }}"
+    name: "e2e: ${{ matrix.test }} (Kubernetes ${{ matrix.k8s }})"
     steps:
       - name: Get repo files from cache
         id: get-repo-files-from-cache
@@ -198,13 +198,6 @@ jobs:
         uses: jetify-com/devbox-install-action@v0.16.0
         with:
           enable-cache: 'true'
-      - name: Set properties
-        id: properties
-        run: |
-          version=$(echo ${{ matrix.k8s }} | awk -F "-" '{print $1}')
-          platform=$(echo ${{ matrix.k8s }} | awk -F "-" '{print $2}')
-          echo "k8s_version=$version" >> $GITHUB_OUTPUT
-          echo "k8s_platform=$platform" >> $GITHUB_OUTPUT
       - name: Run E2E test
         env:
           MCLI_OPS_MANAGER_URL: "https://cloud-qa.mongodb.com/"
@@ -229,7 +222,7 @@ jobs:
           PAGER_DUTY_SERVICE_KEY: ${{ secrets.PAGER_DUTY_SERVICE_KEY }}
         run: |
           echo "Using ENV: ${{ steps.select-env.outputs.ENV }}"
-          devbox run -- make e2e label=${{ env.TEST_NAME }}
+          devbox run -- make e2e "label=${{ env.TEST_NAME }}" "KIND_K8S_VERSION=v${{ matrix.k8s }}"
       - name: Upload operator logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
