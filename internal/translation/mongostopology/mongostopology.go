@@ -63,10 +63,7 @@ func (s *mongosTopologyService) Get(ctx context.Context, projectID, clusterName 
 }
 
 func (s *mongosTopologyService) Create(ctx context.Context, projectID string, topology *MongosTopology) (*MongosTopology, error) {
-	request, err := toAtlasCreate(topology)
-	if err != nil {
-		return nil, err
-	}
+	request := toAtlasCreate(topology)
 	response, _, err := s.clustersAPI.CreateGroupMongosTopology(ctx, projectID, request).Execute()
 	if err != nil {
 		if admin.IsErrorCode(err, "MONGOS_TOPOLOGY_TRANSITION_IN_PROGRESS") {
@@ -78,10 +75,7 @@ func (s *mongosTopologyService) Create(ctx context.Context, projectID string, to
 }
 
 func (s *mongosTopologyService) Update(ctx context.Context, projectID string, topology *MongosTopology) (*MongosTopology, error) {
-	request, err := toAtlasUpdate(topology)
-	if err != nil {
-		return nil, err
-	}
+	request := toAtlasUpdate(topology)
 	response, _, err := s.clustersAPI.UpdateGroupMongosTopology(ctx, projectID, topology.ClusterName, request).Execute()
 	if err != nil {
 		if admin.IsErrorCode(err, "MONGOS_TOPOLOGY_TRANSITION_IN_PROGRESS") {

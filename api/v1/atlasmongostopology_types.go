@@ -71,40 +71,10 @@ type AtlasMongosTopologySpec struct {
 	// +kubebuilder:validation:Required
 	InstanceSize string `json:"instanceSize"`
 
-	// AutoScaling configures autoscaling of the dedicated mongos instance size.
-	// Requires the project to have dedicated mongos autoscaling access.
-	// +optional
-	AutoScaling *MongosAutoScaling `json:"autoScaling,omitempty"`
-
 	// RegionPlacements is the per-region placement of the dedicated mongos hosts.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinItems=1
 	RegionPlacements []MongosRegionPlacement `json:"regionPlacements"`
-}
-
-// MongosAutoScaling configures autoscaling of the dedicated mongos instance size.
-type MongosAutoScaling struct {
-	// Enabled is the flag that indicates whether autoscaling is enabled for the tier.
-	// +optional
-	Enabled *bool `json:"enabled,omitempty"`
-
-	// MinInstanceSize is the minimum instance size the tier may scale down to, for example M30.
-	// +optional
-	MinInstanceSize string `json:"minInstanceSize,omitempty"`
-
-	// MaxInstanceSize is the maximum instance size the tier may scale up to, for example M80.
-	// +optional
-	MaxInstanceSize string `json:"maxInstanceSize,omitempty"`
-
-	// ScaleInThreshold is the utilization, from 0 to 1, of CPU and connections below which the tier scales in.
-	// +kubebuilder:validation:Pattern=`^(0(\.[0-9]+)?|1(\.0+)?)$`
-	// +optional
-	ScaleInThreshold string `json:"scaleInThreshold,omitempty"`
-
-	// ScaleOutThreshold is the utilization, from 0 to 1, of CPU or connections above which the tier scales out.
-	// +kubebuilder:validation:Pattern=`^(0(\.[0-9]+)?|1(\.0+)?)$`
-	// +optional
-	ScaleOutThreshold string `json:"scaleOutThreshold,omitempty"`
 }
 
 // MongosRegionPlacement is the placement of dedicated mongos hosts in one region.

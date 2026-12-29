@@ -29,11 +29,6 @@ func testSpec() *akov2.AtlasMongosTopologySpec {
 	return &akov2.AtlasMongosTopologySpec{
 		ClusterName:  "cluster0",
 		InstanceSize: "M30",
-		AutoScaling: &akov2.MongosAutoScaling{
-			Enabled:           new(true),
-			MaxInstanceSize:   "M80",
-			ScaleOutThreshold: "0.75",
-		},
 		RegionPlacements: []akov2.MongosRegionPlacement{
 			{
 				ProviderName: "AWS",
@@ -51,17 +46,19 @@ func testSpec() *akov2.AtlasMongosTopologySpec {
 func TestToAtlasCreateRoundTrip(t *testing.T) {
 	desired := NewMongosTopology(testSpec())
 
-	request, err := toAtlasCreate(desired)
-	require.NoError(t, err)
+	request := toAtlasCreate(desired)
 	assert.Equal(t, "cluster0", request.GetClusterName())
-	assert.Equal(t, 0.75, request.AutoScaling.GetScaleOutThreshold())
-	assert.Nil(t, request.AutoScaling.MinInstanceSize, "empty instance sizes must not be sent")
-	assert.Nil(t, request.AutoScaling.ScaleInThreshold, "empty thresholds must not be sent")
+	assert.Nil(t, request.AutoScaling)
+	placements := request.GetRegionPlacements()
+	require.Len(t, placements, 1)
+	require.NotNil(t, placements[0].AutoScaling)
+	assert.Equal(t, new(2), placements[0].AutoScaling.MinNodeCount)
+	assert.Equal(t, new(10), placements[0].AutoScaling.MaxNodeCount)
 
 	response := &admin.MongosTopologyResponse{
 		ClusterName:      request.ClusterName,
 		InstanceSize:     request.InstanceSize,
-		AutoScaling:      request.AutoScaling,
+		AutoScaling:      &admin.MongosAutoScaling{Enabled: new(true), MaxInstanceSize: new("M80")},
 		RegionPlacements: request.RegionPlacements,
 		Status:           new(StatusActive),
 	}
@@ -69,19 +66,11 @@ func TestToAtlasCreateRoundTrip(t *testing.T) {
 }
 
 func TestToAtlasUpdateOmitsClusterName(t *testing.T) {
-	request, err := toAtlasUpdate(NewMongosTopology(testSpec()))
-	require.NoError(t, err)
+	request := toAtlasUpdate(NewMongosTopology(testSpec()))
 	assert.Nil(t, request.ClusterName)
+	assert.Nil(t, request.AutoScaling)
 	assert.Equal(t, "M30", request.GetInstanceSize())
 	assert.Len(t, request.GetRegionPlacements(), 1)
-}
-
-func TestInvalidThreshold(t *testing.T) {
-	spec := testSpec()
-	spec.AutoScaling.ScaleInThreshold = "low"
-
-	_, err := toAtlasCreate(NewMongosTopology(spec))
-	assert.ErrorContains(t, err, `invalid scaleInThreshold "low"`)
 }
 
 func TestEqualSpec(t *testing.T) {
@@ -95,8 +84,8 @@ func TestEqualSpec(t *testing.T) {
 		{title: "same spec", modify: func(*akov2.AtlasMongosTopologySpec) {}, want: true},
 		{title: "instance size changed", modify: func(s *akov2.AtlasMongosTopologySpec) { s.InstanceSize = "M40" }, want: false},
 		{title: "node count changed", modify: func(s *akov2.AtlasMongosTopologySpec) { s.RegionPlacements[0].NodeCount = 3 }, want: false},
-		{title: "autoscaling changed", modify: func(s *akov2.AtlasMongosTopologySpec) { s.AutoScaling.MaxInstanceSize = "M60" }, want: false},
-		{title: "autoscaling unset keeps Atlas defaults", modify: func(s *akov2.AtlasMongosTopologySpec) { s.AutoScaling = nil }, want: true},
+		{title: "regional autoscaling changed", modify: func(s *akov2.AtlasMongosTopologySpec) { s.RegionPlacements[0].AutoScaling.MaxNodeCount = new(5) }, want: false},
+		{title: "omitted regional autoscaling keeps Atlas defaults", modify: func(s *akov2.AtlasMongosTopologySpec) { s.RegionPlacements[0].AutoScaling = nil }, want: true},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
 			spec := testSpec()
