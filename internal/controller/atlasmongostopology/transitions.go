@@ -52,16 +52,21 @@ func (r *AtlasMongosTopologyReconciler) create(workflowCtx *workflow.Context, re
 		wrappedErr := fmt.Errorf("failed to create mongos topology: %w", err)
 		return r.terminate(workflowCtx, req.mongosTopology, workflow.MongosTopologyNotConfigured, wrappedErr)
 	}
+	pending := workflow.InProgress(workflow.MongosTopologyPending, "Atlas is creating the mongos topology")
+	workflowCtx.SetConditionFalse(api.ReadyType).
+		SetConditionFromResult(api.MongosTopologyReady, pending)
 	// Persist ownership explicitly. The deferred condition update only logs patch failures.
 	updated := topology.DeepCopy()
-	updated.Status.ProjectID = req.projectID
-	mongostopology.ApplyStatus(&updated.Status, created)
+	updated.UpdateStatus(workflowCtx.Conditions(), status.AtlasMongosTopologyStatusOption(func(s *status.AtlasMongosTopologyStatus) {
+		s.ProjectID = req.projectID
+		mongostopology.ApplyStatus(s, created)
+	}))
 	if err := r.Client.Status().Patch(workflowCtx.Context, updated, client.MergeFrom(topology)); err != nil {
 		return r.terminate(workflowCtx, topology, workflow.MongosTopologyNotConfigured,
 			fmt.Errorf("failed to save created mongos topology status: %w", err))
 	}
 	topology.Status = updated.Status
-	return r.inProgress(workflowCtx, topology, created, "Atlas is creating the mongos topology")
+	return pending.ReconcileResult()
 }
 
 func (r *AtlasMongosTopologyReconciler) sync(workflowCtx *workflow.Context, req *reconcileRequest, atlasTopology *mongostopology.MongosTopology) (ctrl.Result, error) {

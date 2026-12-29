@@ -142,7 +142,6 @@ func TestHandle(t *testing.T) {
 			wantResult:     ctrl.Result{RequeueAfter: workflow.DefaultRetry},
 			wantFinalizers: []string{customresource.FinalizerLabel},
 			wantConditions: pending("Atlas is creating the mongos topology"),
-			wantStatus:     "CREATING",
 		},
 		{
 			title: "reports a create failure",
@@ -380,6 +379,9 @@ func TestCreatePersistsFinalizerBeforeCallingAtlas(t *testing.T) {
 			assert.Equal(t, workflow.DefaultRetry, result.RequeueAfter)
 			assert.Equal(t, testProjectID, stored.Status.ProjectID)
 			assert.Equal(t, "CREATING", stored.Status.Status)
+			require.Len(t, stored.Status.Conditions, 2)
+			assert.ElementsMatch(t, []api.ConditionType{api.ReadyType, api.MongosTopologyReady},
+				[]api.ConditionType{stored.Status.Conditions[0].Type, stored.Status.Conditions[1].Type})
 		})
 	}
 }
