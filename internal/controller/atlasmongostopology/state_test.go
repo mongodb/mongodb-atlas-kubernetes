@@ -33,6 +33,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api"
 	akov2 "github.com/mongodb/mongodb-atlas-kubernetes/v2/api/v1"
@@ -278,8 +279,10 @@ func TestHandle(t *testing.T) {
 				Name:        "topology",
 				Namespace:   "default",
 				Annotations: tc.annotations,
-				Finalizers:  []string{customresource.FinalizerLabel},
 				Spec:        testSpec(),
+			}
+			if !tc.unmanaged || tc.deleted {
+				mongosTopology.Finalizers = []string{customresource.FinalizerLabel}
 			}
 			if tc.deleted {
 				mongosTopology.DeletionTimestamp = &deletionTime
@@ -321,7 +324,67 @@ func TestHandle(t *testing.T) {
 	}
 }
 
-func testK8sClient(t *testing.T, objects ...client.Object) client.Client {
+func TestCreatePersistsFinalizerBeforeCallingAtlas(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		interceptors interceptor.Funcs
+		wantError    string
+	}{
+		{name: "success"},
+		{
+			name: "finalizer patch fails",
+			interceptors: interceptor.Funcs{
+				Patch: func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error {
+					return errTestFail
+				},
+			},
+			wantError: "failure",
+		},
+		{
+			name: "ownership status patch fails",
+			interceptors: interceptor.Funcs{
+				SubResourcePatch: func(context.Context, client.Client, string, client.Object, client.Patch, ...client.SubResourcePatchOption) error {
+					return errTestFail
+				},
+			},
+			wantError: "failed to save created mongos topology status: failure",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			topology := &akov2.AtlasMongosTopology{Name: "topology", Namespace: "default", Spec: testSpec()}
+			kubeClient := testK8sClient(t, topology)
+			r := testReconciler(interceptor.NewClient(kubeClient, tc.interceptors), zaptest.NewLogger(t).Sugar())
+			service := akomock.NewMongosTopologyServiceMock(t)
+			key := client.ObjectKeyFromObject(topology)
+			if tc.interceptors.Patch == nil {
+				service.EXPECT().Create(mock.Anything, testProjectID, mock.Anything).
+					Run(func(ctx context.Context, _ string, _ *mongostopology.MongosTopology) {
+						stored := getMongosTopology(t, ctx, kubeClient, key)
+						require.Contains(t, stored.Finalizers, customresource.FinalizerLabel)
+					}).Return(atlasTopology("CREATING", 2), nil).Once()
+			}
+
+			workflowCtx := workflow.NewContext(r.Log, nil, t.Context(), topology)
+			result, err := r.create(workflowCtx, &reconcileRequest{projectID: testProjectID, mongosTopology: topology, service: service})
+			stored := getMongosTopology(t, t.Context(), kubeClient, key)
+			if tc.wantError != "" {
+				require.ErrorIs(t, err, errTestFail)
+				require.EqualError(t, err, tc.wantError)
+				assert.Empty(t, stored.Status.ProjectID)
+				if tc.interceptors.Patch == nil {
+					assert.Contains(t, stored.Finalizers, customresource.FinalizerLabel)
+				}
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, workflow.DefaultRetry, result.RequeueAfter)
+			assert.Equal(t, testProjectID, stored.Status.ProjectID)
+			assert.Equal(t, "CREATING", stored.Status.Status)
+		})
+	}
+}
+
+func testK8sClient(t *testing.T, objects ...client.Object) client.WithWatch {
 	testScheme := runtime.NewScheme()
 	require.NoError(t, akov2.AddToScheme(testScheme))
 	require.NoError(t, corev1.AddToScheme(testScheme))

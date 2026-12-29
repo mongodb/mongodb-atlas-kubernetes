@@ -19,6 +19,7 @@ import (
 	"fmt"
 
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api"
 	akov2 "github.com/mongodb/mongodb-atlas-kubernetes/v2/api/v1"
@@ -34,7 +35,15 @@ const (
 )
 
 func (r *AtlasMongosTopologyReconciler) create(workflowCtx *workflow.Context, req *reconcileRequest) (ctrl.Result, error) {
-	desired := mongostopology.NewMongosTopology(&req.mongosTopology.Spec)
+	topology := req.mongosTopology
+	if err := customresource.ManageFinalizer(workflowCtx.Context, r.Client, topology, customresource.SetFinalizer); err != nil {
+		return r.terminate(workflowCtx, topology, workflow.AtlasFinalizerNotSet, err)
+	}
+	if !topology.DeletionTimestamp.IsZero() {
+		return workflow.Requeue(workflow.DefaultRetry).ReconcileResult()
+	}
+
+	desired := mongostopology.NewMongosTopology(&topology.Spec)
 	created, err := req.service.Create(workflowCtx.Context, req.projectID, desired)
 	if errors.Is(err, mongostopology.ErrTransitionInProgress) {
 		return r.inProgress(workflowCtx, req.mongosTopology, nil, "Waiting for the previous mongos topology transition to finish")
@@ -43,10 +52,16 @@ func (r *AtlasMongosTopologyReconciler) create(workflowCtx *workflow.Context, re
 		wrappedErr := fmt.Errorf("failed to create mongos topology: %w", err)
 		return r.terminate(workflowCtx, req.mongosTopology, workflow.MongosTopologyNotConfigured, wrappedErr)
 	}
-	workflowCtx.EnsureStatusOption(status.AtlasMongosTopologyStatusOption(func(s *status.AtlasMongosTopologyStatus) {
-		s.ProjectID = req.projectID
-	}))
-	return r.inProgress(workflowCtx, req.mongosTopology, created, "Atlas is creating the mongos topology")
+	// Persist ownership explicitly. The deferred condition update only logs patch failures.
+	updated := topology.DeepCopy()
+	updated.Status.ProjectID = req.projectID
+	mongostopology.ApplyStatus(&updated.Status, created)
+	if err := r.Client.Status().Patch(workflowCtx.Context, updated, client.MergeFrom(topology)); err != nil {
+		return r.terminate(workflowCtx, topology, workflow.MongosTopologyNotConfigured,
+			fmt.Errorf("failed to save created mongos topology status: %w", err))
+	}
+	topology.Status = updated.Status
+	return r.inProgress(workflowCtx, topology, created, "Atlas is creating the mongos topology")
 }
 
 func (r *AtlasMongosTopologyReconciler) sync(workflowCtx *workflow.Context, req *reconcileRequest, atlasTopology *mongostopology.MongosTopology) (ctrl.Result, error) {
