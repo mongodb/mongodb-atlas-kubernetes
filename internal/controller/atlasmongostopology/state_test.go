@@ -131,6 +131,7 @@ func TestHandle(t *testing.T) {
 		wantFinalizers []string
 		wantConditions []api.Condition
 		wantStatus     string
+		wantProjectID  string
 	}{
 		{
 			title:     "creates the topology when Atlas has none",
@@ -189,6 +190,17 @@ func TestHandle(t *testing.T) {
 			wantFinalizers: []string{customresource.FinalizerLabel},
 			wantConditions: []api.Condition{readyCondition, api.TrueCondition(api.ReadyType)},
 			wantStatus:     mongostopology.StatusActive,
+		},
+		{
+			title:     "adopts an existing topology without an annotation",
+			unmanaged: true,
+			service: func(s *akomock.MongosTopologyServiceMock) {
+				s.EXPECT().Get(mock.Anything, testProjectID, testClusterName).Return(atlasTopology(mongostopology.StatusActive, 2), nil)
+			},
+			wantFinalizers: []string{customresource.FinalizerLabel},
+			wantConditions: []api.Condition{readyCondition, api.TrueCondition(api.ReadyType)},
+			wantStatus:     mongostopology.StatusActive,
+			wantProjectID:  testProjectID,
 		},
 		{
 			title: "stays pending while the topology waits for its cluster",
@@ -318,7 +330,11 @@ func TestHandle(t *testing.T) {
 			stored := getMongosTopology(t, ctx, k8sClient, client.ObjectKeyFromObject(mongosTopology))
 			assert.Equal(t, tc.wantFinalizers, stored.GetFinalizers())
 			assert.Equal(t, cleanConditions(tc.wantConditions), cleanConditions(workflowCtx.Conditions()))
-			assert.Equal(t, tc.wantStatus, appliedStatus(workflowCtx).Status)
+			observed := appliedStatus(workflowCtx)
+			assert.Equal(t, tc.wantStatus, observed.Status)
+			if tc.wantProjectID != "" {
+				assert.Equal(t, tc.wantProjectID, observed.ProjectID)
+			}
 		})
 	}
 }

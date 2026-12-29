@@ -101,10 +101,6 @@ func (r *AtlasMongosTopologyReconciler) handle(workflowCtx *workflow.Context, re
 	case !deleted && !inAtlas:
 		return r.create(workflowCtx, req)
 	case !deleted && inAtlas:
-		if topology.Status.ProjectID == "" && topology.Annotations["mongodb.com/external-name"] != topology.Spec.ClusterName {
-			return r.terminate(workflowCtx, topology, workflow.MongosTopologyNotConfigured,
-				fmt.Errorf("topology already exists for cluster %s; set mongodb.com/external-name to the cluster name to adopt it", topology.Spec.ClusterName))
-		}
 		workflowCtx.EnsureStatusOption(status.AtlasMongosTopologyStatusOption(func(s *status.AtlasMongosTopologyStatus) {
 			s.ProjectID = req.projectID
 		}))
