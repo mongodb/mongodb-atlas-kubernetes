@@ -66,6 +66,8 @@ func RegisterAll(ctx context.Context, c cluster.Cluster, logger *zap.Logger) err
 		NewAtlasNetworkPeeringByProjectIndexer(logger),
 		NewAtlasNetworkContainerByCredentialIndexer(logger),
 		NewAtlasNetworkContainerByProjectIndexer(logger),
+		NewAtlasMongosTopologyByCredentialIndexer(logger),
+		NewAtlasMongosTopologyByProjectIndexer(logger),
 		NewAtlasNetworkPeeringByContainerIndexer(logger),
 		NewAtlasThirdPartyIntegrationByProjectIndexer(logger),
 		NewAtlasThirdPartyIntegrationByCredentialIndexer(logger),

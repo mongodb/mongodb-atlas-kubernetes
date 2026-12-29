@@ -187,6 +187,13 @@ const (
 	NetworkContainerNotDeleted    ConditionReason = "NetworkContainerNotDeleted"
 )
 
+// Atlas Mongos Topology reasons
+const (
+	MongosTopologyNotConfigured ConditionReason = "MongosTopologyNotConfigured"
+	MongosTopologyNotDeleted    ConditionReason = "MongosTopologyNotDeleted"
+	MongosTopologyPending       ConditionReason = "MongosTopologyPending"
+)
+
 // Atlas Network Peering reasons
 const (
 	NetworkPeeringNotConfigured      ConditionReason = "NetworkPeeringNotConfigured"

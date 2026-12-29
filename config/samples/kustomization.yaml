@@ -20,4 +20,5 @@ resources:
   - atlas_v1_atlasbackupcompliancepolicy.yaml
   - atlas_v1_atlascustomrole.yaml
   - atlas_v1_atlasthirdpartyintegration.yaml
+  - atlas_v1_atlasmongostopology.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

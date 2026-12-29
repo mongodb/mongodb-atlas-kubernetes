@@ -77,6 +77,10 @@ var dualRefCRDs = []struct {
 		},
 		filename: "atlas.mongodb.com_atlasnetworkpeerings.yaml",
 	},
+	{
+		obj:      &AtlasMongosTopology{},
+		filename: "atlas.mongodb.com_atlasmongostopologies.yaml",
+	},
 }
 
 var testCases = []struct {
