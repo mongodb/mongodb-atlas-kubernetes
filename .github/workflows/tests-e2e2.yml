@@ -120,7 +120,7 @@ jobs:
         test: ${{ fromJSON(needs.detect-tests.outputs.e2e2_matrix) }}
         k8s: ${{ fromJSON(needs.detect-tests.outputs.kind_matrix) }}
     runs-on: ubuntu-latest
-    name: "e2e2: ${{ matrix.test }}"
+    name: "e2e2: ${{ matrix.test }} (k8s: ${{ matrix.k8s }})"
     steps:
       - name: Get repo files from cache
         id: get-repo-files-from-cache
@@ -142,14 +142,6 @@ jobs:
         with:
           enable-cache: 'true'
 
-      - name: Set properties
-        id: properties
-        run: |
-          version=$(echo ${{ matrix.k8s }} | awk -F "-" '{print $1}')
-          platform=$(echo ${{ matrix.k8s }} | awk -F "-" '{print $2}')
-          echo "k8s_version=$version" >> $GITHUB_OUTPUT
-          echo "k8s_platform=$platform" >> $GITHUB_OUTPUT
-
       - name: Run E2E2 test
         env:
           MCLI_PUBLIC_API_KEY: ${{ secrets.ATLAS_PUBLIC_KEY }}
@@ -160,7 +152,7 @@ jobs:
           USE_CURRENT_VERSION: "true"
         run: |
           echo "Using ENV: ${{ steps.select-env.outputs.ENV }}"
-          devbox run -- make e2e2 label=${{ env.TEST_NAME }}
+          devbox run -- make e2e2 "label=${{ env.TEST_NAME }}" "KIND_K8S_VERSION=v${{ matrix.k8s }}"
 
       - name: Upload operator logs
         if: ${{ failure() }}
