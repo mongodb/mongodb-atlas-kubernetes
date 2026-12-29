@@ -5,6 +5,8 @@ updates:
     schedule:
       interval: weekly
       day: tuesday
+    commit-message:
+      prefix: "[skip-cl]"
     labels:
       - dependencies
       - go
@@ -24,6 +26,8 @@ updates:
     schedule:
       interval: weekly
       day: tuesday
+    commit-message:
+      prefix: "[skip-cl]"
     labels:
       - dependencies
       - github_actions
@@ -37,6 +41,8 @@ updates:
     schedule:
       interval: weekly
       day: tuesday
+    commit-message:
+      prefix: "[skip-cl]"
     labels:
       - dependencies
       - tools_clean
@@ -51,6 +57,8 @@ updates:
     schedule:
       interval: weekly
       day: tuesday
+    commit-message:
+      prefix: "[skip-cl]"
     labels:
       - dependencies
       - tools_makejwt
@@ -65,6 +73,8 @@ updates:
     schedule:
       interval: weekly
       day: tuesday
+    commit-message:
+      prefix: "[skip-cl]"
     labels:
       - dependencies
       - tools_scaffolder
