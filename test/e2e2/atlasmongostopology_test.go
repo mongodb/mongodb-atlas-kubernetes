@@ -24,6 +24,7 @@ import (
 	preview "github.com/mongodb/atlas-sdk-go/admin"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"go.mongodb.org/atlas-sdk/v20261209001/admin"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -31,6 +32,7 @@ import (
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api"
 	akov2 "github.com/mongodb/mongodb-atlas-kubernetes/v2/api/v1"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api/v1/common"
+	atlasctrl "github.com/mongodb/mongodb-atlas-kubernetes/v2/internal/controller/atlas"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/control"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/e2e2/kube"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/e2e2/operator"
@@ -55,6 +57,7 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 	var ako operator.Operator
 	var kubeClient client.Client
 	var atlasClient *preview.APIClient
+	var clusterClient *admin.APIClient
 
 	var testNamespace *corev1.Namespace
 	var atlasProject *akov2.AtlasProject
@@ -96,8 +99,8 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 			Expect(kube.AssertCRDNames(ctx, kubeClient, AtlasProjectCRDName, atlasDeploymentCRDName, AtlasMongosTopologyCRDName)).To(Succeed())
 		})
 
-		By("Should create an Atlas Client", func() {
-			atlasClient = newPreviewAtlasClient()
+		By("Should create the Atlas clients", func() {
+			atlasClient, clusterClient = newMongosTestAtlasClients()
 		})
 
 		By("Should create namespace and copy credentials", func() {
@@ -172,9 +175,10 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 			// Atlas accepts cluster deletion asynchronously. The project can only be deleted after the cluster is gone.
 			Eventually(func(g Gomega) {
 				g.Expect(resources.CheckResourceDeleted(cleanupCtx, kubeClient, deployment)).To(Succeed())
-				_, response, err := atlasClient.ClustersAPI.GetCluster(cleanupCtx, groupID, clusterName).Execute()
+				_, response, err := clusterClient.ClustersAPI.GetCluster(cleanupCtx, groupID, clusterName).Execute()
 				g.Expect(response).NotTo(BeNil(), "checking cluster deletion: %v", err)
-				g.Expect(response.StatusCode).To(Equal(http.StatusNotFound), "cluster %s still present or lookup failed: %v", clusterName, err)
+				g.Expect(response.StatusCode).To(Equal(http.StatusNotFound), "waiting for Atlas to delete cluster %s: %v", clusterName, err)
+				g.Expect(admin.IsErrorCode(err, "CLUSTER_NOT_FOUND")).To(BeTrue(), "expected cluster not found, got: %v", err)
 			}).WithContext(cleanupCtx).WithTimeout(mongosClusterDeleteTimeout).WithPolling(mongosTopologyPollingInterval).Should(Succeed())
 		})
 
@@ -265,7 +269,7 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 				_, _, err := atlasClient.ClustersAPI.GetGroupMongosTopology(ctx, groupID, clusterName).Execute()
 				g.Expect(preview.IsErrorCode(err, "MONGOS_TOPOLOGY_NOT_DEDICATED") ||
 					preview.IsErrorCode(err, "RESOURCE_NOT_FOUND")).To(BeTrue(), "expected the topology to be gone, got: %v", err)
-				cluster, _, err := atlasClient.ClustersAPI.GetCluster(ctx, groupID, clusterName).Execute()
+				cluster, _, err := clusterClient.ClustersAPI.GetCluster(ctx, groupID, clusterName).Execute()
 				g.Expect(err).NotTo(HaveOccurred())
 				g.Expect(cluster.GetName()).To(Equal(clusterName))
 			}).WithContext(ctx).
@@ -285,8 +289,8 @@ func isReady(conditions []api.Condition) bool {
 	return false
 }
 
-// newPreviewAtlasClient uses the same Atlas endpoint as runTestAKO.
-func newPreviewAtlasClient() *preview.APIClient {
+// newMongosTestAtlasClients uses the same Atlas endpoint as runTestAKO for both API versions.
+func newMongosTestAtlasClients() (*preview.APIClient, *admin.APIClient) {
 	publicKey := os.Getenv("MCLI_PUBLIC_API_KEY")
 	Expect(publicKey).NotTo(BeEmpty(), "MCLI_PUBLIC_API_KEY environment variable must be set")
 
@@ -299,5 +303,8 @@ func newPreviewAtlasClient() *preview.APIClient {
 	)
 	Expect(err).ToNot(HaveOccurred())
 
-	return client
+	clusterClient, err := atlasctrl.NewClient(defaultAtlasDomain, publicKey, privateKey)
+	Expect(err).ToNot(HaveOccurred())
+
+	return client, clusterClient
 }
