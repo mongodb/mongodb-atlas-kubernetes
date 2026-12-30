@@ -15,6 +15,7 @@
 package e2e2_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"time"
@@ -30,6 +31,7 @@ import (
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api"
 	akov2 "github.com/mongodb/mongodb-atlas-kubernetes/v2/api/v1"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api/v1/common"
+	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api/v1/status"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/control"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/e2e2/kube"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/e2e2/operator"
@@ -67,16 +69,19 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 	regionName := "US_EAST_1"
 
 	deleteResource := func(resource client.Object, timeout time.Duration) {
-		Expect(client.IgnoreNotFound(kubeClient.Delete(ctx, resource))).To(Succeed())
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		Expect(client.IgnoreNotFound(kubeClient.Delete(cleanupCtx, resource))).To(Succeed())
 		Eventually(func(g Gomega) {
-			g.Expect(resources.CheckResourceDeleted(ctx, kubeClient, resource)).To(Succeed())
-		}).WithContext(ctx).WithTimeout(timeout).WithPolling(mongosTopologyPollingInterval).Should(Succeed())
+			g.Expect(resources.CheckResourceDeleted(cleanupCtx, kubeClient, resource)).To(Succeed())
+		}).WithContext(cleanupCtx).WithTimeout(timeout).WithPolling(mongosTopologyPollingInterval).Should(Succeed())
 	}
 
 	_ = BeforeAll(func() {
 		By("Should start the operator", func() {
 			ako = runTestAKO(DefaultGlobalCredentials, control.MustEnvVar("OPERATOR_NAMESPACE"), false)
-			ako.Start(ctx, GinkgoT())
+			// Finalizers need the operator to keep running after the suite is interrupted.
+			ako.Start(context.Background(), GinkgoT())
 
 			DeferCleanup(func() {
 				if ako != nil {
@@ -128,7 +133,7 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 			Eventually(func(g Gomega) {
 				project := &akov2.AtlasProject{}
 				g.Expect(kubeClient.Get(ctx, client.ObjectKeyFromObject(atlasProject), project)).To(Succeed())
-				g.Expect(conditionTrue(project.Status.Conditions, api.ReadyType)).To(BeTrue())
+				g.Expect(isReady(project.Status.Conditions)).To(BeTrue())
 			}).WithContext(ctx).WithTimeout(mongosProjectTimeout).WithPolling(10 * time.Second).Should(Succeed())
 
 			Expect(kubeClient.Get(ctx, client.ObjectKeyFromObject(atlasProject), atlasProject)).To(Succeed())
@@ -208,12 +213,18 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 		By("Waiting for the deployment to be Ready and the topology to be ACTIVE", func() {
 			Eventually(func(g Gomega) {
 				g.Expect(kubeClient.Get(ctx, client.ObjectKeyFromObject(deployment), deployment)).To(Succeed())
-				g.Expect(conditionTrue(deployment.Status.Conditions, api.ReadyType)).To(BeTrue(),
+				g.Expect(isReady(deployment.Status.Conditions)).To(BeTrue(),
 					"AtlasDeployment conditions: %+v", deployment.Status.Conditions)
 				topology := &akov2.AtlasMongosTopology{}
 				g.Expect(kubeClient.Get(ctx, client.ObjectKeyFromObject(mongosTopology), topology)).To(Succeed())
 				g.Expect(topology.Status.Status).To(Equal("ACTIVE"))
-				g.Expect(conditionTrue(topology.Status.Conditions, api.ReadyType)).To(BeTrue())
+				g.Expect(isReady(topology.Status.Conditions)).To(BeTrue())
+
+				placements := getAtlasTopology(g).GetRegionPlacements()
+				g.Expect(placements).To(HaveLen(1))
+				g.Expect(placements[0].GetProviderName()).To(Equal("AWS"))
+				g.Expect(placements[0].GetRegionName()).To(Equal(regionName))
+				g.Expect(placements[0].GetNodeCount()).To(Equal(2))
 			}).WithContext(ctx).
 				WithTimeout(mongosClusterCreateTimeout).
 				WithPolling(mongosTopologyPollingInterval).
@@ -232,8 +243,9 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 				g.Expect(nodeCountInAtlas(g)).To(Equal(3))
 				topology := &akov2.AtlasMongosTopology{}
 				g.Expect(kubeClient.Get(ctx, client.ObjectKeyFromObject(mongosTopology), topology)).To(Succeed())
-				g.Expect(topology.Status.EffectiveRegionPlacements).NotTo(BeEmpty())
-				g.Expect(topology.Status.EffectiveRegionPlacements[0].NodeCount).To(Equal(3))
+				g.Expect(topology.Status.Status).To(Equal("ACTIVE"))
+				g.Expect(isReady(topology.Status.Conditions)).To(BeTrue())
+				g.Expect(topology.Status.ObservedGeneration).To(Equal(topology.Generation))
 			}).WithContext(ctx).
 				WithTimeout(mongosTopologyUpdateTimeout).
 				WithPolling(mongosTopologyPollingInterval).
@@ -251,6 +263,7 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 				cluster, _, err := atlasClient.ClustersAPI.GetCluster(ctx, groupID, clusterName).Execute()
 				g.Expect(err).NotTo(HaveOccurred())
 				g.Expect(cluster.GetName()).To(Equal(clusterName))
+				g.Expect(cluster.GetStateName()).To(Equal(status.StateIDLE))
 			}).WithContext(ctx).
 				WithTimeout(mongosTopologyDeleteTimeout).
 				WithPolling(mongosTopologyPollingInterval).
@@ -259,10 +272,9 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 	})
 })
 
-// conditionTrue reports whether the given Atlas condition is present and true.
-func conditionTrue(conditions []api.Condition, conditionType api.ConditionType) bool {
+func isReady(conditions []api.Condition) bool {
 	for _, condition := range conditions {
-		if condition.Type == conditionType {
+		if condition.Type == api.ReadyType {
 			return condition.Status == corev1.ConditionTrue
 		}
 	}
