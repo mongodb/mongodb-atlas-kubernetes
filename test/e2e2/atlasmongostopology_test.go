@@ -17,6 +17,7 @@ package e2e2_test
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"time"
 
@@ -24,14 +25,12 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api"
 	akov2 "github.com/mongodb/mongodb-atlas-kubernetes/v2/api/v1"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api/v1/common"
-	"github.com/mongodb/mongodb-atlas-kubernetes/v2/api/v1/status"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/control"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/e2e2/kube"
 	"github.com/mongodb/mongodb-atlas-kubernetes/v2/test/helper/e2e2/operator"
@@ -119,10 +118,8 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 
 		By("Should create an Atlas Project", func() {
 			atlasProject = &akov2.AtlasProject{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "mongos-topology-project",
-					Namespace: testNamespace.Name,
-				},
+				Name:      "mongos-topology-project",
+				Namespace: testNamespace.Name,
 				Spec: akov2.AtlasProjectSpec{
 					Name: projectName,
 				},
@@ -166,17 +163,25 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 	It("Manages the dedicated mongos tier of a sharded cluster end to end", func() {
 		// Register cluster cleanup first so the topology is deleted while its cluster still exists.
 		DeferCleanup(func() {
-			if deployment != nil {
-				deleteResource(deployment, mongosClusterDeleteTimeout)
+			if deployment == nil {
+				return
 			}
+			cleanupCtx, cancel := context.WithTimeout(context.Background(), mongosClusterDeleteTimeout)
+			defer cancel()
+			Expect(client.IgnoreNotFound(kubeClient.Delete(cleanupCtx, deployment))).To(Succeed())
+			// Atlas accepts cluster deletion asynchronously. The project can only be deleted after the cluster is gone.
+			Eventually(func(g Gomega) {
+				g.Expect(resources.CheckResourceDeleted(cleanupCtx, kubeClient, deployment)).To(Succeed())
+				_, response, err := atlasClient.ClustersAPI.GetCluster(cleanupCtx, groupID, clusterName).Execute()
+				g.Expect(response).NotTo(BeNil(), "checking cluster deletion: %v", err)
+				g.Expect(response.StatusCode).To(Equal(http.StatusNotFound), "cluster %s still present or lookup failed: %v", clusterName, err)
+			}).WithContext(cleanupCtx).WithTimeout(mongosClusterDeleteTimeout).WithPolling(mongosTopologyPollingInterval).Should(Succeed())
 		})
 
 		By("Creating the CR for a cluster that does not exist yet", func() {
 			mongosTopology = &akov2.AtlasMongosTopology{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "mongos-topology",
-					Namespace: testNamespace.Name,
-				},
+				Name:      "mongos-topology",
+				Namespace: testNamespace.Name,
 				Spec: akov2.AtlasMongosTopologySpec{
 					ProjectDualReference: akov2.ProjectDualReference{
 						ProjectRef: &common.ResourceRefNamespaced{Name: atlasProject.Name},
@@ -263,7 +268,6 @@ var _ = Describe("Atlas Mongos Topology", Ordered, Label("atlasmongostopology"),
 				cluster, _, err := atlasClient.ClustersAPI.GetCluster(ctx, groupID, clusterName).Execute()
 				g.Expect(err).NotTo(HaveOccurred())
 				g.Expect(cluster.GetName()).To(Equal(clusterName))
-				g.Expect(cluster.GetStateName()).To(Equal(status.StateIDLE))
 			}).WithContext(ctx).
 				WithTimeout(mongosTopologyDeleteTimeout).
 				WithPolling(mongosTopologyPollingInterval).

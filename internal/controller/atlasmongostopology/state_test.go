@@ -70,7 +70,7 @@ func TestReconcileUsesLegacyProjectCredentials(t *testing.T) {
 	project := akov2.NewProject("release", "project", "atlas-project")
 	project.Spec.ConnectionSecret = &common.ResourceRefNamespaced{Name: "atlas-key", Namespace: "operator"}
 	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "atlas-key", Namespace: "operator"},
+		Name: "atlas-key", Namespace: "operator",
 		Data: map[string][]byte{
 			"orgId":         []byte("test-org"),
 			"publicApiKey":  []byte("test-public"),
