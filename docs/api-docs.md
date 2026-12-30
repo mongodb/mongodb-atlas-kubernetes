@@ -26,6 +26,8 @@ Resource Types:
 
 - [AtlasIPAccessList](#atlasipaccesslist)
 
+- [AtlasMongosTopology](#atlasmongostopology)
+
 - [AtlasNetworkContainer](#atlasnetworkcontainer)
 
 - [AtlasNetworkPeering](#atlasnetworkpeering)
@@ -6570,6 +6572,477 @@ Represented in ISO 8601 format.<br/>
           Status is the correspondent state of the entry<br/>
         </td>
         <td>true</td>
+      </tr></tbody>
+</table>
+
+## AtlasMongosTopology
+<sup><sup>[↩ Parent](#atlasmongodbcomv1 )</sup></sup>
+
+
+
+
+
+
+AtlasMongosTopology is the Schema for the atlasmongostopologies API.
+It manages the dedicated mongos tier of an Atlas sharded cluster through the preview
+mongosTopologies Atlas API, which requires the project to have dedicated mongos access.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+      <td><b>apiVersion</b></td>
+      <td>string</td>
+      <td>atlas.mongodb.com/v1</td>
+      <td>true</td>
+      </tr>
+      <tr>
+      <td><b>kind</b></td>
+      <td>string</td>
+      <td>AtlasMongosTopology</td>
+      <td>true</td>
+      </tr>
+      <tr>
+      <td><b><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.27/#objectmeta-v1-meta">metadata</a></b></td>
+      <td>object</td>
+      <td>Refer to the Kubernetes API documentation for the fields of the `metadata` field.</td>
+      <td>true</td>
+      </tr><tr>
+        <td><b><a href="#atlasmongostopologyspec">spec</a></b></td>
+        <td>object</td>
+        <td>
+          AtlasMongosTopologySpec defines the target state of the dedicated mongos tier of a sharded cluster.<br/>
+          <br/>
+            <i>Validations</i>:<li>(has(self.externalProjectRef) && !has(self.projectRef)) || (!has(self.externalProjectRef) && has(self.projectRef)): must define only one project reference through externalProjectRef or projectRef</li><li>(has(self.externalProjectRef) && has(self.connectionSecret)) || !has(self.externalProjectRef): must define a local connection secret when referencing an external project</li>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#atlasmongostopologystatus">status</a></b></td>
+        <td>object</td>
+        <td>
+          AtlasMongosTopologyStatus is the most recent observed status of the AtlasMongosTopology. Read-only.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### AtlasMongosTopology.spec
+<sup><sup>[↩ Parent](#atlasmongostopology)</sup></sup>
+
+
+
+AtlasMongosTopologySpec defines the target state of the dedicated mongos tier of a sharded cluster.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>clusterName</b></td>
+        <td>string</td>
+        <td>
+          ClusterName is the name of the Atlas sharded cluster that runs the dedicated mongos tier.
+The cluster may not exist yet: Atlas stages the topology until a sharded cluster with this name is created.<br/>
+          <br/>
+            <i>Validations</i>:<li>self == oldSelf: clusterName cannot be modified after creation</li>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>instanceSize</b></td>
+        <td>string</td>
+        <td>
+          InstanceSize is the instance size of the dedicated mongos hosts, for example M30.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#atlasmongostopologyspecregionplacementsindex">regionPlacements</a></b></td>
+        <td>[]object</td>
+        <td>
+          RegionPlacements is the per-region placement of the dedicated mongos hosts.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#atlasmongostopologyspecconnectionsecret">connectionSecret</a></b></td>
+        <td>object</td>
+        <td>
+          Name of the secret containing Atlas API private and public keys.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#atlasmongostopologyspecexternalprojectref">externalProjectRef</a></b></td>
+        <td>object</td>
+        <td>
+          externalProjectRef holds the parent Atlas project ID.
+Mutually exclusive with the "projectRef" field.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#atlasmongostopologyspecprojectref">projectRef</a></b></td>
+        <td>object</td>
+        <td>
+          projectRef is a reference to the parent AtlasProject resource.
+Mutually exclusive with the "externalProjectRef" field.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### AtlasMongosTopology.spec.regionPlacements[index]
+<sup><sup>[↩ Parent](#atlasmongostopologyspec)</sup></sup>
+
+
+
+MongosRegionPlacement is the placement of dedicated mongos hosts in one region.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>nodeCount</b></td>
+        <td>integer</td>
+        <td>
+          NodeCount is the number of dedicated mongos to run in this region.<br/>
+          <br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>providerName</b></td>
+        <td>enum</td>
+        <td>
+          ProviderName is the cloud provider on which the dedicated mongos run.<br/>
+          <br/>
+            <i>Enum</i>: AWS<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>regionName</b></td>
+        <td>string</td>
+        <td>
+          RegionName is the Atlas region in which the dedicated mongos run, for example US_EAST_1.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b><a href="#atlasmongostopologyspecregionplacementsindexautoscaling">autoScaling</a></b></td>
+        <td>object</td>
+        <td>
+          AutoScaling sets the node-count bounds for dedicated mongos autoscaling in this region.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### AtlasMongosTopology.spec.regionPlacements[index].autoScaling
+<sup><sup>[↩ Parent](#atlasmongostopologyspecregionplacementsindex)</sup></sup>
+
+
+
+AutoScaling sets the node-count bounds for dedicated mongos autoscaling in this region.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>maxNodeCount</b></td>
+        <td>integer</td>
+        <td>
+          MaxNodeCount is the maximum number of dedicated mongos the tier may scale out to in this region.<br/>
+          <br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>minNodeCount</b></td>
+        <td>integer</td>
+        <td>
+          MinNodeCount is the minimum number of dedicated mongos the tier may scale in to in this region.<br/>
+          <br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### AtlasMongosTopology.spec.connectionSecret
+<sup><sup>[↩ Parent](#atlasmongostopologyspec)</sup></sup>
+
+
+
+Name of the secret containing Atlas API private and public keys.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the resource being referred to
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+
+### AtlasMongosTopology.spec.externalProjectRef
+<sup><sup>[↩ Parent](#atlasmongostopologyspec)</sup></sup>
+
+
+
+externalProjectRef holds the parent Atlas project ID.
+Mutually exclusive with the "projectRef" field.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>id</b></td>
+        <td>string</td>
+        <td>
+          ID is the Atlas project ID.<br/>
+        </td>
+        <td>true</td>
+      </tr></tbody>
+</table>
+
+
+### AtlasMongosTopology.spec.projectRef
+<sup><sup>[↩ Parent](#atlasmongostopologyspec)</sup></sup>
+
+
+
+projectRef is a reference to the parent AtlasProject resource.
+Mutually exclusive with the "externalProjectRef" field.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the Kubernetes Resource<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>namespace</b></td>
+        <td>string</td>
+        <td>
+          Namespace of the Kubernetes Resource<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### AtlasMongosTopology.status
+<sup><sup>[↩ Parent](#atlasmongostopology)</sup></sup>
+
+
+
+AtlasMongosTopologyStatus is the most recent observed status of the AtlasMongosTopology. Read-only.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#atlasmongostopologystatusconditionsindex">conditions</a></b></td>
+        <td>[]object</td>
+        <td>
+          Conditions is the list of statuses showing the current state of the Atlas Custom Resource<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>effectiveInstanceSize</b></td>
+        <td>string</td>
+        <td>
+          EffectiveInstanceSize is the instance size the dedicated mongos hosts are running at.
+It can differ from spec.instanceSize when autoscaling is enabled.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#atlasmongostopologystatuseffectiveregionplacementsindex">effectiveRegionPlacements</a></b></td>
+        <td>[]object</td>
+        <td>
+          EffectiveRegionPlacements is the per-region placement of the dedicated mongos hosts in effect.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>observedGeneration</b></td>
+        <td>integer</td>
+        <td>
+          ObservedGeneration indicates the generation of the resource specification of which the Atlas Operator is aware.
+The Atlas Operator updates this field to the value of 'metadata.generation' as soon as it starts reconciliation of the resource.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>projectId</b></td>
+        <td>string</td>
+        <td>
+          ProjectID is the Atlas project bound to this resource after it is first managed.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>status</b></td>
+        <td>string</td>
+        <td>
+          Status is the lifecycle status of the topology in Atlas.
+Possible values are PENDING_CLUSTER_CREATION, CREATING, UPDATING, and ACTIVE.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### AtlasMongosTopology.status.conditions[index]
+<sup><sup>[↩ Parent](#atlasmongostopologystatus)</sup></sup>
+
+
+
+Condition describes the state of an Atlas Custom Resource at a certain point.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>status</b></td>
+        <td>string</td>
+        <td>
+          Status of the condition; one of True, False, Unknown.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>type</b></td>
+        <td>string</td>
+        <td>
+          Type of Atlas Custom Resource condition.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>lastTransitionTime</b></td>
+        <td>string</td>
+        <td>
+          Last time the condition transitioned from one status to another.
+Represented in ISO 8601 format.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>message</b></td>
+        <td>string</td>
+        <td>
+          A message providing details about the transition.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>reason</b></td>
+        <td>string</td>
+        <td>
+          The reason for the condition's last transition.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### AtlasMongosTopology.status.effectiveRegionPlacements[index]
+<sup><sup>[↩ Parent](#atlasmongostopologystatus)</sup></sup>
+
+
+
+MongosEffectiveRegionPlacement is the placement of dedicated mongos hosts in effect in one region.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>nodeCount</b></td>
+        <td>integer</td>
+        <td>
+          NodeCount is the number of dedicated mongos running in this region.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>providerName</b></td>
+        <td>string</td>
+        <td>
+          ProviderName is the cloud provider on which the dedicated mongos run.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>regionName</b></td>
+        <td>string</td>
+        <td>
+          RegionName is the Atlas region in which the dedicated mongos run.<br/>
+        </td>
+        <td>false</td>
       </tr></tbody>
 </table>
 

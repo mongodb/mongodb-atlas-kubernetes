@@ -45,6 +45,7 @@ const (
 const (
 	// nolint:gosec
 	DefaultGlobalCredentials = "mongodb-atlas-operator-api-key"
+	defaultAtlasDomain       = "https://cloud-qa.mongodb.com"
 )
 
 var GinkGoFieldOwner = client.FieldOwner("ginkgo")
@@ -89,7 +90,7 @@ func runTestAKO(globalCreds, ns string, deletionprotection bool) operator.Operat
 		"--log-level=-9",
 		fmt.Sprintf("--global-api-secret-name=%s", globalCreds),
 		"--log-encoder=json",
-		`--atlas-domain=https://cloud-qa.mongodb.com`,
+		"--atlas-domain=" + defaultAtlasDomain,
 	}
 	args = append(args, fmt.Sprintf("--object-deletion-protection=%v", deletionprotection))
 	return operator.NewOperator(operator.AllNamespacesOperatorEnv(ns), os.Stdout, os.Stderr, args...)
@@ -101,7 +102,7 @@ func runTestAKO(globalCreds, ns string, deletionprotection bool) operator.Operat
 //   - MCLI_ORG_ID: Atlas organization ID
 //   - MCLI_PUBLIC_API_KEY: Atlas public API key
 //   - MCLI_PRIVATE_API_KEY: Atlas private API key
-//   - MCLI_OPS_MANAGER_URL: (optional) Atlas API base URL, defaults to "https://cloud.mongodb.com/"
+//   - MCLI_OPS_MANAGER_URL: (optional) Atlas API base URL, defaults to cloud-qa.
 func newTestAtlasClient() (*admin.APIClient, string) {
 	orgID := os.Getenv("MCLI_ORG_ID")
 	Expect(orgID).NotTo(BeEmpty(), "MCLI_ORG_ID environment variable must be set")
@@ -114,7 +115,7 @@ func newTestAtlasClient() (*admin.APIClient, string) {
 
 	atlasDomain := os.Getenv("MCLI_OPS_MANAGER_URL")
 	if atlasDomain == "" {
-		atlasDomain = "https://cloud-qa.mongodb.com/"
+		atlasDomain = defaultAtlasDomain + "/"
 	}
 
 	client, err := atlasctrl.NewClient(atlasDomain, publicKey, privateKey)

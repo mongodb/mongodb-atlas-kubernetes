@@ -1,0 +1,15 @@
+apiVersion: atlas.mongodb.com/v1
+kind: AtlasMongosTopology
+metadata:
+  labels:
+    app.kubernetes.io/name: mongodb-atlas-kubernetes
+  name: atlasmongostopology-sample
+spec:
+  projectRef:
+    name: my-project
+  clusterName: my-sharded-cluster
+  instanceSize: M30
+  regionPlacements:
+    - providerName: AWS
+      regionName: US_EAST_1
+      nodeCount: 2

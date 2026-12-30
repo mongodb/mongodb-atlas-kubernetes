@@ -126,6 +126,11 @@ const (
 	NetworkContainerReady ConditionType = "NetworkContainerReady"
 )
 
+// Atlas Mongos Topology condition types
+const (
+	MongosTopologyReady ConditionType = "MongosTopologyReady"
+)
+
 // Generic condition type
 const (
 	ResourceVersionStatus ConditionType = "ResourceVersionIsValid"

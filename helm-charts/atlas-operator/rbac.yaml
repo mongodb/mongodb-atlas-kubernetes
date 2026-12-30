@@ -82,6 +82,7 @@
     - atlasdeployments
     - atlasfederatedauths
     - atlasipaccesslists
+    - atlasmongostopologies
     - atlasnetworkcontainers
     - atlasnetworkpeerings
     - atlasorgsettings
@@ -112,6 +113,7 @@
     - atlasdeployments/status
     - atlasfederatedauths/status
     - atlasipaccesslists/status
+    - atlasmongostopologies/status
     - atlasnetworkcontainers/status
     - atlasnetworkpeerings/status
     - atlasorgsettings/status
@@ -130,6 +132,7 @@
     - atlas.mongodb.com
   resources:
     - atlasipaccesslists/finalizers
+    - atlasmongostopologies/finalizers
     - atlasnetworkcontainers/finalizers
     - atlasnetworkpeerings/finalizers
     - atlasorgsettings/finalizers
