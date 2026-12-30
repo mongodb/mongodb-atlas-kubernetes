@@ -36,7 +36,7 @@ Key directories:
 - `internal/nextapi/generated/v1/` — Go types generated from OpenAPI specs. Do not edit by hand.
 - `config/` — Kustomize overlays, CRD bases (`config/crd/`), RBAC (`config/rbac/`), webhook config, samples.
 - `config/generated/` — Generated CRDs from OpenAPI specs. Do not edit by hand.
-- `cmd/manager/` — Operator entrypoint.
+- `cmd/main.go` — Operator entrypoint.
 - `test/` — All non-unit test code (see Testing section below).
 - `docs/` — Project documentation (development, testing, releases, runbooks).
 
@@ -192,7 +192,7 @@ The pipeline has three stages, orchestrated by `make gen-all`:
 
 **1. CRD generation (`make gen-crds`)**
 
-The `openapi2crd` tool (in `tools/openapi2crd/`) reads the Atlas OpenAPI spec and produces CRD YAML. It is configured by `crd2go/openapi2crd.yaml`, which defines:
+The `openapi2crd` tool (`github.com/crd2go/openapi2crd`, pinned in `tools/toolbox/go.mod`) reads the Atlas OpenAPI spec and produces CRD YAML. It is configured by `crd2go/openapi2crd.yaml`, which defines:
 
 - Which OpenAPI spec version to use (e.g. `v20250312`).
 - Which CRDs to generate (Group, Cluster, FlexCluster, DatabaseUser, CustomRole, etc.), each mapped to an Atlas API path and OpenAPI schema.
@@ -212,7 +212,7 @@ The `scaffolder` tool (in `tools/scaffolder/`) reads the generated CRD YAML and 
 
 - Field indexers into `internal/generated/indexers/` (e.g. look up clusters by group).
 - Controller scaffolding into `internal/generated/controller/` (one sub-package per CRD kind).
-- Exporter scaffolding into `pkg/generated/exporter/`.
+- Exporter scaffolding into `test/scaffolder/generated/exporter/` (test CRDs only).
 
 Use `SCAFFOLDER_FLAGS` to control scope: `--all` (default) regenerates everything, `--kind=Group --override` targets a single kind.
 
